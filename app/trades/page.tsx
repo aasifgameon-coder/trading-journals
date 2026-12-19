@@ -49,7 +49,11 @@ export default function Trades() {
 
   async function remove(id: string) {
     if (!window.confirm("Is trade ko delete karein? Yeh wapas nahi aayega.")) return;
-    const { error } = await getSupabase().from("trades").delete().eq("id", id);
+    const supabase = getSupabase();
+    const shots = await supabase.from("trade_screenshots").select("storage_path").eq("trade_id", id);
+    const paths = ((shots.data ?? []) as { storage_path: string }[]).map((s) => s.storage_path);
+    if (paths.length > 0) await supabase.storage.from("screenshots").remove(paths);
+    const { error } = await supabase.from("trades").delete().eq("id", id);
     if (error) {
       setMsg("Delete nahi hua: " + error.message);
       return;
@@ -63,7 +67,7 @@ export default function Trades() {
   const total = trades.reduce((sum, t) => sum + Number(t.net_pnl), 0);
 
   return (
-    <main style={{ maxWidth: 760, margin: "5vh auto", padding: 24 }}>
+    <main style={{ maxWidth: 800, margin: "5vh auto", padding: 24 }}>
       <p><a href="/dashboard">← Dashboard</a></p>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
         <h1 style={{ margin: 0 }}>Trades</h1>
@@ -77,7 +81,7 @@ export default function Trades() {
         <p>Abhi koi trade nahi hai. <a href="/trades/new">Pehla trade add karo.</a></p>
       ) : (
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: 560, borderCollapse: "collapse", fontSize: 15 }}>
+          <table style={{ width: "100%", minWidth: 620, borderCollapse: "collapse", fontSize: 15 }}>
             <thead>
               <tr>
                 <th style={th}>Date</th>
@@ -98,6 +102,7 @@ export default function Trades() {
                   <td style={{ ...td, textAlign: "right", fontWeight: 600, color: Number(t.net_pnl) < 0 ? "#DC2626" : "#0B7A4B" }}>{money(Number(t.net_pnl))}</td>
                   <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                     <a href={"/trades/edit?id=" + t.id} style={{ marginRight: 14 }}>Edit</a>
+                    <a href={"/trades/shots?id=" + t.id} style={{ marginRight: 14 }}>Screenshots</a>
                     <button type="button" onClick={() => remove(t.id)} style={{ border: "none", background: "none", color: "#B42318", fontSize: 15, cursor: "pointer" }}>Delete</button>
                   </td>
                 </tr>
