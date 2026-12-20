@@ -1,109 +1,164 @@
 "use client";
-import { useEffect, useState } from "react";
-import { getSupabase } from "@/lib/supabase";
 
-type Trade = {
+import { useEffect, useMemo, useState } from "react";
+import { getSupabase } from "@/lib/supabase";
+import { plannedRR, formatRR, round2 } from "@/lib/stats";
+
+type Row = {
   id: string;
   trade_date: string;
   instrument: string;
   direction: string;
-  market_type: string;
   net_pnl: number;
-  r_multiple: number | null;
+  rr: number | null;
 };
 
-const th = { padding: "8px 6px", fontWeight: 500, color: "#667085", fontSize: 13, textAlign: "left" as const };
-const td = { padding: "12px 6px", borderTop: "1px solid #EEF1F5" };
+const GREEN = "#0B7A4B";
+const RED = "#DC2626";
+const INK = "#182230";
+const MUTED = "#667085";
+const BORDER = "#E5E7EB";
 
-function money(n: number) {
-  const s = Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  return (n < 0 ? "-" : "+") + "₹" + s;
+function money(n: number, sign = false): string {
+  const abs = Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  if (n < 0) return "-₹" + abs;
+  return (sign && n > 0 ? "+" : "") + "₹" + abs;
 }
 
-export default function Trades() {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [ready, setReady] = useState(false);
-  const [msg, setMsg] = useState("");
+function numOrNull(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+const linkBtn: React.CSSProperties = { padding: "6px 10px", borderRadius: 8, border: "1px solid " + BORDER, background: "#FFFFFF", color: INK, fontSize: 13, textDecoration: "none", cursor: "pointer" };
+
+export default function TradesPage() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [busyId, setBusyId] = useState("");
 
   async function load() {
-    const { data, error } = await getSupabase()
-      .from("trades")
-      .select("id,trade_date,instrument,direction,market_type,net_pnl,r_multiple")
-      .order("trade_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (error) setMsg("Trades load nahi hue: " + error.message);
-    else setTrades((data ?? []) as Trade[]);
+    const supabase = getSupabase();
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) {
+      window.location.href = "/login";
+      return;
+    }
+    const all: Row[] = [];
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const res = await supabase
+        .from("trades")
+        .select("id,trade_date,instrument,direction,entry_price,stop_loss,take_profit,net_pnl")
+        .order("trade_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(from, from + pageSize - 1);
+      if (res.error) {
+        setError("Could not load trades: " + res.error.message);
+        break;
+      }
+      const data = (res.data ?? []) as Record<string, unknown>[];
+      for (const r of data) {
+        all.push({
+          id: String(r.id),
+          trade_date: String(r.trade_date),
+          instrument: String(r.instrument),
+          direction: String(r.direction),
+          net_pnl: numOrNull(r.net_pnl) ?? 0,
+          rr: plannedRR(String(r.direction), numOrNull(r.entry_price), numOrNull(r.stop_loss), numOrNull(r.take_profit)),
+        });
+      }
+      if (data.length < pageSize) break;
+      from += pageSize;
+    }
+    setRows(all);
+    setLoading(false);
   }
 
   useEffect(() => {
-    getSupabase().auth.getUser().then(async ({ data }) => {
-      if (!data.user) {
-        window.location.href = "/login";
-        return;
-      }
-      await load();
-      setReady(true);
-    });
+    load();
   }, []);
 
-  async function remove(id: string) {
-    if (!window.confirm("Is trade ko delete karein? Yeh wapas nahi aayega.")) return;
+  const total = useMemo(() => round2(rows.reduce((s, r) => s + r.net_pnl, 0)), [rows]);
+
+  async function remove(row: Row) {
+    if (!window.confirm("Delete this " + row.instrument + " trade? Its notes and screenshots will be deleted too. This cannot be undone.")) return;
+    setBusyId(row.id);
+    setError("");
     const supabase = getSupabase();
-    const shots = await supabase.from("trade_screenshots").select("storage_path").eq("trade_id", id);
-    const paths = ((shots.data ?? []) as { storage_path: string }[]).map((s) => s.storage_path);
-    if (paths.length > 0) await supabase.storage.from("screenshots").remove(paths);
-    const { error } = await supabase.from("trades").delete().eq("id", id);
-    if (error) {
-      setMsg("Delete nahi hua: " + error.message);
-      return;
+
+    const shots = await supabase.from("trade_screenshots").select("storage_path").eq("trade_id", row.id);
+    if (shots.error) {
+      setBusyId("");
+      return setError("Could not check screenshots: " + shots.error.message);
     }
-    setTrades((cur) => cur.filter((t) => t.id !== id));
-    setMsg("Trade delete ho gaya.");
+    const paths = ((shots.data ?? []) as { storage_path: string }[]).map((s) => s.storage_path);
+    if (paths.length > 0) {
+      const rem = await supabase.storage.from("screenshots").remove(paths);
+      if (rem.error) {
+        setBusyId("");
+        return setError("Could not delete screenshots: " + rem.error.message);
+      }
+    }
+
+    const del = await supabase.from("trades").delete().eq("id", row.id);
+    setBusyId("");
+    if (del.error) return setError("Could not delete trade: " + del.error.message);
+    setRows((cur) => cur.filter((r) => r.id !== row.id));
   }
 
-  if (!ready) return <main style={{ padding: 24 }}>Loading...</main>;
-
-  const total = trades.reduce((sum, t) => sum + Number(t.net_pnl), 0);
+  if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
 
   return (
-    <main style={{ maxWidth: 800, margin: "5vh auto", padding: 24 }}>
-      <p><a href="/dashboard">← Dashboard</a></p>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ margin: 0 }}>Trades</h1>
-        <a href="/trades/new" style={{ padding: "10px 16px", borderRadius: 10, background: "#0D7F51", color: "#fff", textDecoration: "none" }}>Add trade</a>
+    <main style={{ maxWidth: 900, margin: "0 auto", padding: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        <h1 style={{ fontSize: 24, color: INK, margin: 0 }}>All trades</h1>
+        <div style={{ display: "flex", gap: 8 }}>
+          <a href="/dashboard" style={linkBtn}>Dashboard</a>
+          <a href="/trades/new" style={{ ...linkBtn, background: GREEN, color: "#FFFFFF", border: "1px solid " + GREEN }}>Add trade</a>
+        </div>
       </div>
-      <p style={{ color: "#667085" }}>
-        {trades.length} trades, total net P&L: <b style={{ color: total < 0 ? "#DC2626" : "#0B7A4B" }}>{money(total)}</b>
+
+      {error ? <p style={{ color: RED }}>{error}</p> : null}
+
+      <p style={{ color: MUTED, fontSize: 14 }}>
+        {rows.length} trades · Total net P&amp;L: <b style={{ color: total > 0 ? GREEN : total < 0 ? RED : INK }}>{money(total, true)}</b>
       </p>
 
-      {trades.length === 0 ? (
-        <p>Abhi koi trade nahi hai. <a href="/trades/new">Pehla trade add karo.</a></p>
+      {rows.length === 0 ? (
+        <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 20, color: MUTED }}>
+          No trades yet. <a href="/trades/new" style={{ color: GREEN }}>Add your first trade</a>.
+        </div>
       ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: 620, borderCollapse: "collapse", fontSize: 15 }}>
+        <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 8, overflowX: "auto" }}>
+          <table style={{ width: "100%", minWidth: 620, borderCollapse: "collapse", fontSize: 14 }}>
             <thead>
-              <tr>
-                <th style={th}>Date</th>
-                <th style={th}>Instrument</th>
-                <th style={th}>Side</th>
-                <th style={{ ...th, textAlign: "right" }}>R</th>
-                <th style={{ ...th, textAlign: "right" }}>Net P&L</th>
-                <th style={th}></th>
+              <tr style={{ textAlign: "left", color: MUTED }}>
+                <th style={{ padding: 8, fontWeight: 500 }}>Date</th>
+                <th style={{ padding: 8, fontWeight: 500 }}>Instrument</th>
+                <th style={{ padding: 8, fontWeight: 500 }}>Side</th>
+                <th style={{ padding: 8, fontWeight: 500 }}>Planned R:R</th>
+                <th style={{ padding: 8, fontWeight: 500, textAlign: "right" }}>Net P&amp;L</th>
+                <th style={{ padding: 8 }} />
               </tr>
             </thead>
             <tbody>
-              {trades.map((t) => (
-                <tr key={t.id}>
-                  <td style={td}>{t.trade_date}</td>
-                  <td style={{ ...td, fontWeight: 600 }}>{t.instrument}</td>
-                  <td style={td}>{t.direction === "long" ? "Long" : "Short"}</td>
-                  <td style={{ ...td, textAlign: "right" }}>{t.r_multiple === null ? "-" : Number(t.r_multiple).toFixed(2)}</td>
-                  <td style={{ ...td, textAlign: "right", fontWeight: 600, color: Number(t.net_pnl) < 0 ? "#DC2626" : "#0B7A4B" }}>{money(Number(t.net_pnl))}</td>
-                  <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
-                    <a href={"/trades/edit?id=" + t.id} style={{ marginRight: 14 }}>Edit</a>
-                    <a href={"/trades/shots?id=" + t.id} style={{ marginRight: 14 }}>Screenshots</a>
-                    <button type="button" onClick={() => remove(t.id)} style={{ border: "none", background: "none", color: "#B42318", fontSize: 15, cursor: "pointer" }}>Delete</button>
+              {rows.map((r) => (
+                <tr key={r.id} style={{ borderTop: "1px solid " + BORDER, color: INK }}>
+                  <td style={{ padding: 8, color: MUTED }}>{r.trade_date}</td>
+                  <td style={{ padding: 8, fontWeight: 600 }}>{r.instrument}</td>
+                  <td style={{ padding: 8 }}>{r.direction === "short" ? "Short" : "Long"}</td>
+                  <td style={{ padding: 8 }}>{formatRR(r.rr)}</td>
+                  <td style={{ padding: 8, textAlign: "right", fontWeight: 600, color: r.net_pnl > 0 ? GREEN : r.net_pnl < 0 ? RED : INK }}>{money(r.net_pnl, true)}</td>
+                  <td style={{ padding: 8, whiteSpace: "nowrap", textAlign: "right" }}>
+                    <a href={"/trades/edit?id=" + r.id} style={linkBtn}>Edit</a>{" "}
+                    <a href={"/trades/shots?id=" + r.id} style={linkBtn}>Screenshots</a>{" "}
+                    <button type="button" style={{ ...linkBtn, color: RED }} disabled={busyId === r.id} onClick={() => remove(r)}>
+                      {busyId === r.id ? "Deleting..." : "Delete"}
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -111,8 +166,6 @@ export default function Trades() {
           </table>
         </div>
       )}
-
-      {msg && <p style={{ color: "#667085" }}>{msg}</p>}
     </main>
   );
 }
