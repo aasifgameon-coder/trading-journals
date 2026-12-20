@@ -99,7 +99,7 @@ export function analyse(trades: AnalyseTrade[]): Analysis {
     market: groupStats(trades, (t) => MARKET_LABELS[t.market_type] ?? t.market_type),
     direction: groupStats(trades, (t) => (t.direction === "short" ? "Short" : "Long")),
     weekday,
-    plan: groupStats(trades, (t) => (t.followed_plan === true ? "Plan follow kiya" : t.followed_plan === false ? "Plan follow nahi kiya" : null)),
+    plan: groupStats(trades, (t) => (t.followed_plan === true ? "Followed plan" : t.followed_plan === false ? "Did not follow plan" : null)),
     mistake: groupStats(trades, (t) => (t.mistakes.length > 0 ? t.mistakes : null)),
   };
 }
