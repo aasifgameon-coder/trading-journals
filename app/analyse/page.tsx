@@ -16,11 +16,11 @@ const MUTED = "#667085";
 const BORDER = "#E5E7EB";
 
 const RANGES: { key: RangeKey; label: string }[] = [
-  { key: "all", label: "Sara time" },
-  { key: "month", label: "Is mahine" },
-  { key: "lastMonth", label: "Pichhla mahina" },
-  { key: "week", label: "Is hafte" },
-  { key: "today", label: "Aaj" },
+  { key: "all", label: "All time" },
+  { key: "month", label: "This month" },
+  { key: "lastMonth", label: "Last month" },
+  { key: "week", label: "This week" },
+  { key: "today", label: "Today" },
 ];
 
 function money(n: number, sign = false): string {
@@ -51,11 +51,11 @@ function Table(props: { title: string; hint?: string; rows: GroupStat[]; empty: 
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, minWidth: 460 }}>
             <thead>
               <tr style={{ textAlign: "left", color: MUTED }}>
-                <th style={{ padding: "6px 8px 6px 0", fontWeight: 500 }}>Naam</th>
+                <th style={{ padding: "6px 8px 6px 0", fontWeight: 500 }}>Name</th>
                 <th style={{ padding: 6, fontWeight: 500 }}>Trades</th>
                 <th style={{ padding: 6, fontWeight: 500 }}>Win %</th>
                 <th style={{ padding: 6, fontWeight: 500 }}>Net P&amp;L</th>
-                <th style={{ padding: 6, fontWeight: 500 }}>Avg / trade</th>
+                <th style={{ padding: 6, fontWeight: 500 }}>Avg per trade</th>
                 <th style={{ padding: 6, fontWeight: 500 }}>Profit factor</th>
               </tr>
             </thead>
@@ -64,7 +64,7 @@ function Table(props: { title: string; hint?: string; rows: GroupStat[]; empty: 
                 <tr key={g.key} style={{ borderTop: "1px solid " + BORDER, color: INK }}>
                   <td style={{ padding: "8px 8px 8px 0" }}>
                     {g.key}
-                    {g.n < MIN_SAMPLE ? <span style={{ marginLeft: 6, fontSize: 11, color: "#B54708", background: "#FFFAEB", borderRadius: 6, padding: "2px 6px" }}>kam data</span> : null}
+                    {g.n < MIN_SAMPLE ? <span style={{ marginLeft: 6, fontSize: 11, color: "#B54708", background: "#FFFAEB", borderRadius: 6, padding: "2px 6px" }}>low sample</span> : null}
                   </td>
                   <td style={{ padding: 8 }}>{g.n}</td>
                   <td style={{ padding: 8 }}>{g.winRate}%</td>
@@ -115,7 +115,7 @@ export default function AnalysePage() {
           .order("created_at", { ascending: true })
           .range(from, from + pageSize - 1);
         if (res.error) {
-          setError("Trades load nahi hue: " + res.error.message);
+          setError("Could not load trades: " + res.error.message);
           break;
         }
         const data = (res.data ?? []) as Record<string, unknown>[];
@@ -179,15 +179,15 @@ export default function AnalysePage() {
 
       {filtered.length === 0 ? (
         <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 20, color: MUTED }}>
-          Is period mein koi trade nahi hai. Koi aur period chuno ya <a href="/trades/new" style={{ color: GREEN }}>trade add karo</a>.
+          There are no trades in this period. Pick another period or <a href="/trades/new" style={{ color: GREEN }}>add a trade</a>.
         </div>
       ) : (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14 }}>
             <Stat label="Total trades" value={String(s.total)} />
             <Stat label="Max drawdown" value={money(s.maxDrawdown)} color={s.maxDrawdown > 0 ? RED : INK} />
-            <Stat label="Sabse lambi jeet ki line" value={s.longestWinStreak + " trades"} color={GREEN} />
-            <Stat label="Sabse lambi haar ki line" value={s.longestLossStreak + " trades"} color={RED} />
+            <Stat label="Longest win streak" value={s.longestWinStreak + " trades"} color={GREEN} />
+            <Stat label="Longest loss streak" value={s.longestLossStreak + " trades"} color={RED} />
             <Stat label="Avg win" value={s.avgWin === null ? "-" : money(s.avgWin)} color={GREEN} />
             <Stat label="Avg loss" value={s.avgLoss === null ? "-" : money(s.avgLoss)} color={RED} />
             <Stat label="Best trade" value={s.bestTrade === null ? "-" : money(s.bestTrade, true)} color={GREEN} />
@@ -195,16 +195,16 @@ export default function AnalysePage() {
           </div>
 
           <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px" }}>
-            Ye tables sirf aapke apne trades ka hisaab dikhati hain. Jahan {MIN_SAMPLE} se kam trades hain wahan &quot;kam data&quot; likha hai, us se koi nateeja mat nikalna. Ye batata hai kya hua, ye nahi ki kyun hua.
+            These tables only summarise your own trades. Groups with fewer than {MIN_SAMPLE} trades are marked &quot;low sample&quot;, so do not draw conclusions from them. They show what happened, not why it happened.
           </p>
 
-          <Table title="Strategy ke hisaab se" rows={a.strategy} empty="Koi data nahi." />
-          <Table title="Plan follow kiya ya nahi" hint="Sirf un trades ka jahan aapne ye bataya tha." rows={a.plan} empty="Kisi trade mein 'Plan follow kiya?' nahi bhara." />
-          <Table title="Mistakes" hint="Ek trade mein kai mistakes ho sakti hain, wo har mistake mein ginti hai." rows={a.mistake} empty="Kisi trade mein mistake tag nahi hai." />
-          <Table title="Din ke hisaab se" rows={a.weekday} empty="Koi data nahi." />
-          <Table title="Instrument ke hisaab se" rows={a.instrument} empty="Koi data nahi." />
-          <Table title="Market ke hisaab se" rows={a.market} empty="Koi data nahi." />
-          <Table title="Long vs Short" rows={a.direction} empty="Koi data nahi." />
+          <Table title="By strategy" rows={a.strategy} empty="No data." />
+          <Table title="Followed plan or not" hint="Only trades where you answered this question." rows={a.plan} empty="No trade has an answer to 'Did you follow your plan?'." />
+          <Table title="Mistakes" hint="A trade can have several mistakes. It is counted once under each." rows={a.mistake} empty="No trade has a mistake tag." />
+          <Table title="By weekday" rows={a.weekday} empty="No data." />
+          <Table title="By instrument" rows={a.instrument} empty="No data." />
+          <Table title="By market" rows={a.market} empty="No data." />
+          <Table title="Long vs Short" rows={a.direction} empty="No data." />
         </>
       )}
     </main>
