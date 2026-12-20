@@ -59,7 +59,7 @@ function Kpi(props: { label: string; value: string; sub: string; color: string }
 
 function EquityCurve(props: { equity: number[] }) {
   const eq = props.equity;
-  if (eq.length < 2) return <p style={{ color: MUTED }}>Curve dikhane ke liye kam se kam 2 trades chahiye.</p>;
+  if (eq.length < 2) return <p style={{ color: MUTED }}>You need at least 2 trades to show the curve.</p>;
   const lo = Math.min(0, ...eq);
   const hi = Math.max(0, ...eq);
   const span = hi - lo || 1;
@@ -82,7 +82,7 @@ function EquityCurve(props: { equity: number[] }) {
 
 function DailyBars(props: { days: { date: string; pnl: number }[] }) {
   const days = props.days.slice(-30);
-  if (days.length === 0) return <p style={{ color: MUTED }}>Is range mein koi trade nahi.</p>;
+  if (days.length === 0) return <p style={{ color: MUTED }}>No trades in this range.</p>;
   const maxAbs = Math.max(...days.map((d) => Math.abs(d.pnl))) || 1;
   const slot = 600 / days.length;
   const w = Math.max(2, Math.min(28, slot * 0.7));
@@ -170,8 +170,8 @@ export default function DashboardView(props: Props) {
   if (all.length === 0) {
     return (
       <main style={{ maxWidth: 520, margin: "10vh auto", padding: 24, textAlign: "center" }}>
-        <h1>Trading Journals mein swagat hai</h1>
-        <p style={{ color: MUTED }}>Abhi koi trade nahi hai. Pehla trade daalo, phir yahan aapke numbers aur graphs dikhenge.</p>
+        <h1>Welcome to Trading Journals</h1>
+        <p style={{ color: MUTED }}>You have no trades yet. Add your first trade and your numbers and charts will appear here.</p>
         <a href="/trades/new" style={{ display: "inline-block", padding: "12px 20px", borderRadius: 10, background: "#0D7F51", color: "#fff", textDecoration: "none" }}>Add your first trade</a>
       </main>
     );
@@ -187,6 +187,7 @@ export default function DashboardView(props: Props) {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <a href="/trades/new" style={{ padding: "10px 16px", borderRadius: 10, background: "#0D7F51", color: "#fff", textDecoration: "none" }}>Add trade</a>
           <a href="/trades" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>All trades</a>
+          <a href="/analyse" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>Analyse</a>
         </div>
       </header>
 
@@ -205,17 +206,17 @@ export default function DashboardView(props: Props) {
         </div>
       )}
       <p style={{ fontSize: 13, color: MUTED, margin: "8px 0 16px" }}>
-        {r.from || r.to ? "Dikh raha hai: " + (r.from ?? "shuruwat") + " se " + (r.to ?? "aaj tak") : "Dikh raha hai: sara time"} · {s.total} trades
+        {r.from || r.to ? "Showing: " + (r.from ?? "start") + " to " + (r.to ?? "today") : "Showing: all time"} · {s.total} trades
       </p>
 
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 16 }}>
-        <Kpi label="Net profit / loss" value={money(s.netPnl, true)} sub="Charges ke baad" color={tone(s.netPnl)} />
-        <Kpi label="Current balance" value={money(balance)} sub={"Start " + money(props.startingBalance) + " · sara time"} color={INK} />
+        <Kpi label="Net profit / loss" value={money(s.netPnl, true)} sub="After charges" color={tone(s.netPnl)} />
+        <Kpi label="Current balance" value={money(balance)} sub={"Start " + money(props.startingBalance) + " · all time"} color={INK} />
         <Kpi label="Win rate" value={s.winRate === null ? "-" : s.winRate + "%"} sub={s.wins + " of " + s.total + " trades"} color={INK} />
         <Kpi label="Total trades" value={String(s.total)} sub={s.breakeven + " breakeven"} color={INK} />
-                <Kpi label="Average planned R:R" value={formatRR(s.avgPlannedRR)} sub={s.plannedCount + " trades mein SL aur TP daala tha"} color={INK} />
-        <Kpi label="Average R (result)" value={s.avgR === null ? "-" : (s.avgR > 0 ? "+" : "") + s.avgR + "R"} sub={"Asli result, " + s.rCount + " trades"} color={tone(s.avgR)} />
-        <Kpi label="Profit factor" value={s.profitFactor === null ? "-" : String(s.profitFactor)} sub={s.profitFactor === null ? "Loss nahi hua ya data kam" : "Gross profit / gross loss"} color={INK} />
+        <Kpi label="Average planned R:R" value={formatRR(s.avgPlannedRR)} sub={s.plannedCount + " trades with a stop loss and take profit"} color={INK} />
+        <Kpi label="Average R (result)" value={s.avgR === null ? "-" : (s.avgR > 0 ? "+" : "") + s.avgR + "R"} sub={"Actual result, " + s.rCount + " trades"} color={tone(s.avgR)} />
+        <Kpi label="Profit factor" value={s.profitFactor === null ? "-" : String(s.profitFactor)} sub={s.profitFactor === null ? "No losses yet or too little data" : "Gross profit / gross loss"} color={INK} />
         <Kpi label="Winning trades" value={String(s.wins)} sub={s.avgWin === null ? "-" : "Avg " + money(s.avgWin)} color={GREEN} />
         <Kpi label="Losing trades" value={String(s.losses)} sub={s.avgLoss === null ? "-" : "Avg " + money(s.avgLoss)} color={RED} />
         <Kpi label="Best day" value={s.bestDay ? money(s.bestDay.pnl, true) : "-"} sub={s.bestDay ? shortDate(s.bestDay.date) : "-"} color={tone(s.bestDay ? s.bestDay.pnl : null)} />
@@ -286,7 +287,7 @@ export default function DashboardView(props: Props) {
         </div>
       </section>
 
-      <p style={{ fontSize: 12, color: MUTED }}>Win rate = jeete hue trades / kul trades. Breakeven trade na jeet mein ginta hai na haar mein.</p>
+      <p style={{ fontSize: 12, color: MUTED }}>Win rate = winning trades / total trades. A breakeven trade counts as neither a win nor a loss.</p>
     </main>
   );
 }
