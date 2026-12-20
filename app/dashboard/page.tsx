@@ -1,72 +1,86 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import DashboardView from "@/components/DashboardView";
 import type { DashTrade } from "@/components/DashboardView";
 
-export default function Dashboard() {
+function numOrNull(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+export default function DashboardPage() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("free");
-  const [trades, setTrades] = useState<DashTrade[]>([]);
   const [startingBalance, setStartingBalance] = useState(0);
-  const [ready, setReady] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [trades, setTrades] = useState<DashTrade[]>([]);
 
   useEffect(() => {
-    const supabase = getSupabase();
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) {
+    async function load() {
+      const supabase = getSupabase();
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) {
         window.location.href = "/login";
         return;
       }
-      setEmail(data.user.email ?? "");
+      setEmail(u.user.email ?? "");
 
-      const sub = await supabase.from("subscriptions").select("plan").maybeSingle();
-      if (sub.data?.plan) setPlan(String(sub.data.plan));
+      const subRes = await supabase.from("subscriptions").select("plan").maybeSingle();
+      if (subRes.error) {
+        setError("Plan load nahi hua: " + subRes.error.message);
+      } else if (subRes.data) {
+        setPlan(String((subRes.data as { plan: string }).plan));
+      }
 
-      const acc = await supabase.from("trading_accounts").select("starting_balance,manual_balance_adjustment");
-      if (acc.error) {
-        setMsg("Account load nahi hua: " + acc.error.message);
+      const accRes = await supabase.from("trading_accounts").select("starting_balance,manual_balance_adjustment");
+      if (accRes.error) {
+        setError("Account load nahi hua: " + accRes.error.message);
       } else {
-        const rows = (acc.data ?? []) as { starting_balance: number; manual_balance_adjustment: number }[];
-        setStartingBalance(rows.reduce((sum, a) => sum + Number(a.starting_balance) + Number(a.manual_balance_adjustment), 0));
+        const rows = (accRes.data ?? []) as { starting_balance: unknown; manual_balance_adjustment: unknown }[];
+        let sum = 0;
+        for (const a of rows) sum += Number(a.starting_balance ?? 0) + Number(a.manual_balance_adjustment ?? 0);
+        setStartingBalance(sum);
       }
 
       const all: DashTrade[] = [];
-      for (let from = 0; ; from += 1000) {
-        const res = await supabase
+      let from = 0;
+      const pageSize = 1000;
+      while (true) {
+        const tRes = await supabase
           .from("trades")
-          .select("id,trade_date,instrument,direction,net_pnl,r_multiple")
+          .select("id,trade_date,instrument,direction,entry_price,stop_loss,take_profit,net_pnl,r_multiple")
           .order("trade_date", { ascending: true })
           .order("created_at", { ascending: true })
-          .range(from, from + 999);
-        if (res.error) {
-          setMsg("Trades load nahi hue: " + res.error.message);
+          .range(from, from + pageSize - 1);
+        if (tRes.error) {
+          setError("Trades load nahi hue: " + tRes.error.message);
           break;
         }
-        const rows = (res.data ?? []) as {
-          id: string;
-          trade_date: string;
-          instrument: string;
-          direction: string;
-          net_pnl: number;
-          r_multiple: number | null;
-        }[];
-        rows.forEach((r) =>
+        const rows = (tRes.data ?? []) as Record<string, unknown>[];
+        for (const r of rows) {
           all.push({
-            id: r.id,
-            trade_date: r.trade_date,
-            instrument: r.instrument,
-            direction: r.direction,
+            id: String(r.id),
+            trade_date: String(r.trade_date),
+            instrument: String(r.instrument),
+            direction: String(r.direction),
+            entry_price: numOrNull(r.entry_price),
+            stop_loss: numOrNull(r.stop_loss),
+            take_profit: numOrNull(r.take_profit),
             net_pnl: Number(r.net_pnl),
-            r_multiple: r.r_multiple === null ? null : Number(r.r_multiple),
-          })
-        );
-        if (rows.length < 1000) break;
+            r_multiple: numOrNull(r.r_multiple),
+          });
+        }
+        if (rows.length < pageSize) break;
+        from += pageSize;
       }
       setTrades(all);
-      setReady(true);
-    });
+      setLoading(false);
+    }
+    load();
   }, []);
 
   async function logout() {
@@ -74,15 +88,20 @@ export default function Dashboard() {
     window.location.href = "/login";
   }
 
-  if (!ready) return <main style={{ padding: 24 }}>Loading...</main>;
+  if (loading) return <main style={{ padding: 20, color: "#667085" }}>Loading...</main>;
 
   return (
-    <div>
+    <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
+      {error ? <p style={{ color: "#DC2626" }}>{error}</p> : null}
       <DashboardView trades={trades} startingBalance={startingBalance} plan={plan} email={email} />
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 20px 40px" }}>
-        {msg && <p style={{ color: "#B42318" }}>{msg}</p>}
-        <button type="button" onClick={logout} style={{ padding: 12, borderRadius: 10, border: "1px solid #E5E7EB", background: "#fff", fontSize: 16 }}>Logout</button>
+      <div style={{ marginTop: 20 }}>
+        <button
+          onClick={logout}
+          style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid #E5E7EB", background: "#FFFFFF", color: "#182230", fontSize: 15, cursor: "pointer" }}
+        >
+          Logout
+        </button>
       </div>
-    </div>
+    </main>
   );
 }
