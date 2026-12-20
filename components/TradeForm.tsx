@@ -449,4 +449,12 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
       </div>
 
       {msg ? <p style={{ color: "#DC2626" }}>{msg}</p> : null}
-      
+            <div style={{ display: "flex", gap: 10 }}>
+        <button style={{ ...btn, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>
+          {saving ? "Saving..." : mode === "new" ? "Save trade" : "Update trade"}
+        </button>
+        <a href="/trades" style={{ ...btn, background: "#FFFFFF", color: "#182230", border: "1px solid #E5E7EB", textDecoration: "none", display: "inline-block" }}>Cancel</a>
+      </div>
+    </main>
+  );
+}
