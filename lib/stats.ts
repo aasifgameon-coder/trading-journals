@@ -2,6 +2,10 @@ export type TradeRow = {
   trade_date: string; // YYYY-MM-DD
   net_pnl: number;
   r_multiple: number | null;
+  direction?: string;
+  entry_price?: number | null;
+  stop_loss?: number | null;
+  take_profit?: number | null;
 };
 
 export type DayRow = { date: string; pnl: number; count: number };
@@ -21,6 +25,8 @@ export type Stats = {
   expectancy: number | null;
   avgR: number | null;
   rCount: number;
+  avgPlannedRR: number | null; // average planned reward per 1 unit of risk
+  plannedCount: number;
   bestDay: DayRow | null;
   worstDay: DayRow | null;
   bestTrade: number | null;
@@ -33,6 +39,30 @@ export type Stats = {
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+// Planned reward-to-risk from entry, stop loss and take profit.
+// Returns 3 for a 1:3 plan. Returns null when a value is missing or on the wrong side.
+export function plannedRR(
+  direction: string | undefined,
+  entry: number | null | undefined,
+  stop: number | null | undefined,
+  target: number | null | undefined
+): number | null {
+  if (entry === null || entry === undefined || stop === null || stop === undefined || target === null || target === undefined) return null;
+  const e = Number(entry);
+  const s = Number(stop);
+  const t = Number(target);
+  if (!Number.isFinite(e) || !Number.isFinite(s) || !Number.isFinite(t)) return null;
+  const short = direction === "short";
+  const risk = short ? s - e : e - s;
+  const reward = short ? e - t : t - e;
+  if (risk <= 0 || reward <= 0) return null;
+  return round2(reward / risk);
+}
+
+export function formatRR(rr: number | null): string {
+  return rr === null ? "-" : "1:" + String(round2(rr));
 }
 
 // Trades must be sorted oldest first before calling.
@@ -57,6 +87,8 @@ export function computeStats(trades: TradeRow[]): Stats {
   let grossLoss = 0;
   let rSum = 0;
   let rCount = 0;
+  let plannedSum = 0;
+  let plannedCount = 0;
   let bestTrade: number | null = null;
   let worstTrade: number | null = null;
   let eq = 0;
@@ -92,6 +124,11 @@ export function computeStats(trades: TradeRow[]): Stats {
       rSum += Number(t.r_multiple);
       rCount += 1;
     }
+    const planned = plannedRR(t.direction, t.entry_price, t.stop_loss, t.take_profit);
+    if (planned !== null) {
+      plannedSum += planned;
+      plannedCount += 1;
+    }
     bestTrade = bestTrade === null ? p : Math.max(bestTrade, p);
     worstTrade = worstTrade === null ? p : Math.min(worstTrade, p);
 
@@ -126,6 +163,8 @@ export function computeStats(trades: TradeRow[]): Stats {
     expectancy: total > 0 ? round2(netPnl / total) : null,
     avgR: rCount > 0 ? round2(rSum / rCount) : null,
     rCount,
+    avgPlannedRR: plannedCount > 0 ? round2(plannedSum / plannedCount) : null,
+    plannedCount,
     bestDay,
     worstDay,
     bestTrade: bestTrade === null ? null : round2(bestTrade),
