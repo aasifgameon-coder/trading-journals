@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { computeStats, dailyPnl, filterByRange, rangeFor, round2 } from "@/lib/stats";
+import { computeStats, dailyPnl, filterByRange, formatRR, rangeFor, round2 } from "@/lib/stats";
 import type { RangeKey, TradeRow } from "@/lib/stats";
 
 export type DashTrade = TradeRow & { id: string; instrument: string; direction: string };
@@ -213,7 +213,8 @@ export default function DashboardView(props: Props) {
         <Kpi label="Current balance" value={money(balance)} sub={"Start " + money(props.startingBalance) + " · sara time"} color={INK} />
         <Kpi label="Win rate" value={s.winRate === null ? "-" : s.winRate + "%"} sub={s.wins + " of " + s.total + " trades"} color={INK} />
         <Kpi label="Total trades" value={String(s.total)} sub={s.breakeven + " breakeven"} color={INK} />
-        <Kpi label="Average R" value={s.avgR === null ? "-" : (s.avgR > 0 ? "+" : "") + s.avgR + "R"} sub={s.rCount + " trades mein risk daala tha"} color={tone(s.avgR)} />
+                <Kpi label="Average planned R:R" value={formatRR(s.avgPlannedRR)} sub={s.plannedCount + " trades mein SL aur TP daala tha"} color={INK} />
+        <Kpi label="Average R (result)" value={s.avgR === null ? "-" : (s.avgR > 0 ? "+" : "") + s.avgR + "R"} sub={"Asli result, " + s.rCount + " trades"} color={tone(s.avgR)} />
         <Kpi label="Profit factor" value={s.profitFactor === null ? "-" : String(s.profitFactor)} sub={s.profitFactor === null ? "Loss nahi hua ya data kam" : "Gross profit / gross loss"} color={INK} />
         <Kpi label="Winning trades" value={String(s.wins)} sub={s.avgWin === null ? "-" : "Avg " + money(s.avgWin)} color={GREEN} />
         <Kpi label="Losing trades" value={String(s.losses)} sub={s.avgLoss === null ? "-" : "Avg " + money(s.avgLoss)} color={RED} />
