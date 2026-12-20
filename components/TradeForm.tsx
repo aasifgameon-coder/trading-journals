@@ -107,13 +107,13 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
         const id = new URLSearchParams(window.location.search).get("id") ?? "";
         setTradeId(id);
         if (!id) {
-          setMsg("Trade ID nahi mili. /trades se Edit dabao.");
+          setMsg("Trade ID not found. Open it from the Trades list using Edit.");
           setReady(true);
           return;
         }
         const tRes = await supabase.from("trades").select("*").eq("id", id).maybeSingle();
         if (tRes.error || !tRes.data) {
-          setMsg("Trade load nahi hui: " + (tRes.error ? tRes.error.message : "not found"));
+          setMsg("Could not load trade: " + (tRes.error ? tRes.error.message : "not found"));
           setReady(true);
           return;
         }
@@ -168,7 +168,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
     setMsg("");
     const bal = num(accBalance);
     if (!accName.trim() || bal === null) {
-      setMsg("Account ka naam aur starting balance (number) daalo.");
+      setMsg("Enter an account name and a numeric starting balance.");
       return;
     }
     const supabase = getSupabase();
@@ -178,7 +178,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
       .select("id,name")
       .single();
     if (error || !data) {
-      setMsg("Account nahi bana: " + (error ? error.message : "unknown error"));
+      setMsg("Could not create account: " + (error ? error.message : "unknown error"));
       return;
     }
     setAccounts([data as { id: string; name: string }]);
@@ -187,16 +187,16 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
 
   async function save() {
     setMsg("");
-    if (!instrument.trim()) return setMsg("Instrument ka naam daalo.");
-    if (entryN === null) return setMsg("Entry price (number) daalo.");
-    if (!date) return setMsg("Date chuno.");
-    if (!accountId) return setMsg("Pehle trading account banao.");
+    if (!instrument.trim()) return setMsg("Enter the instrument name.");
+    if (entryN === null) return setMsg("Enter a numeric entry price.");
+    if (!date) return setMsg("Choose a date.");
+    if (!accountId) return setMsg("Create a trading account first.");
     const grossN = num(gross);
-    if (gross.trim() !== "" && grossN === null) return setMsg("Gross P&L number hona chahiye.");
-    if (stopBad) return setMsg(direction === "short" ? "Short trade mein Stop loss entry se UPAR hona chahiye." : "Long trade mein Stop loss entry se NEECHE hona chahiye.");
-    if (targetBad) return setMsg(direction === "short" ? "Short trade mein Take profit entry se NEECHE hona chahiye." : "Long trade mein Take profit entry se UPAR hona chahiye.");
-    if (stop.trim() !== "" && stopN === null) return setMsg("Stop loss number hona chahiye.");
-    if (target.trim() !== "" && targetN === null) return setMsg("Take profit number hona chahiye.");
+    if (gross.trim() !== "" && grossN === null) return setMsg("Gross P&L must be a number.");
+    if (stopBad) return setMsg(direction === "short" ? "For a short trade, the stop loss must be ABOVE the entry." : "For a long trade, the stop loss must be BELOW the entry.");
+    if (targetBad) return setMsg(direction === "short" ? "For a short trade, the take profit must be BELOW the entry." : "For a long trade, the take profit must be ABOVE the entry.");
+    if (stop.trim() !== "" && stopN === null) return setMsg("Stop loss must be a number.");
+    if (target.trim() !== "" && targetN === null) return setMsg("Take profit must be a number.");
     const brokerageN = num(brokerage) ?? 0;
     const feesN = num(fees) ?? 0;
     const riskN = num(risk);
@@ -215,7 +215,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
         .single();
       if (sRes.error || !sRes.data) {
         setSaving(false);
-        return setMsg("Strategy save nahi hui: " + (sRes.error ? sRes.error.message : "unknown"));
+        return setMsg("Could not save strategy: " + (sRes.error ? sRes.error.message : "unknown"));
       }
       strategyId = (sRes.data as { id: string }).id;
     }
@@ -246,20 +246,20 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
       if (tRes.error || !tRes.data) {
         setSaving(false);
         const m = tRes.error ? tRes.error.message : "unknown";
-        if (m.includes("FREE_LIMIT_REACHED")) return setMsg("Free plan ke is mahine ke 30 trades poore ho gaye. Pro lene par unlimited.");
-        return setMsg("Trade save nahi hui: " + m);
+        if (m.includes("FREE_LIMIT_REACHED")) return setMsg("You have used all 30 trades for this month on the Free plan. Upgrade to Pro for unlimited trades.");
+        return setMsg("Could not save trade: " + m);
       }
       id = (tRes.data as { id: string }).id;
     } else {
       const uRes = await supabase.from("trades").update({ ...payload, updated_at: new Date().toISOString() }).eq("id", id);
       if (uRes.error) {
         setSaving(false);
-        return setMsg("Trade update nahi hui: " + uRes.error.message);
+        return setMsg("Could not update trade: " + uRes.error.message);
       }
       const dRes = await supabase.from("trade_mistakes").delete().eq("trade_id", id);
       if (dRes.error) {
         setSaving(false);
-        return setMsg("Mistakes update nahi hue: " + dRes.error.message);
+        return setMsg("Could not update mistakes: " + dRes.error.message);
       }
     }
 
@@ -268,7 +268,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
       const mRes = await supabase.from("trade_mistakes").insert(rows);
       if (mRes.error) {
         setSaving(false);
-        return setMsg("Trade save hui, par mistakes save nahi hue: " + mRes.error.message);
+        return setMsg("Trade saved, but the mistakes could not be saved: " + mRes.error.message);
       }
     }
 
@@ -280,7 +280,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
         .upsert({ trade_id: id, user_id: userId, ...notes, updated_at: new Date().toISOString() }, { onConflict: "trade_id" });
       if (nRes.error) {
         setSaving(false);
-        return setMsg("Trade save hui, par notes save nahi hue: " + nRes.error.message);
+        return setMsg("Trade saved, but the notes could not be saved: " + nRes.error.message);
       }
     } else if (mode === "edit") {
       await supabase.from("trade_notes").delete().eq("trade_id", id);
@@ -288,20 +288,19 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
 
     window.location.href = "/trades";
   }
-
-  if (!ready) return <main style={{ padding: 20, color: "#667085" }}>Loading...</main>;
+    if (!ready) return <main style={{ padding: 20, color: "#667085" }}>Loading...</main>;
 
   if (accounts.length === 0) {
     return (
       <main style={{ maxWidth: 640, margin: "0 auto", padding: 16 }}>
-        <h1 style={{ fontSize: 22, color: "#182230" }}>Pehle trading account banao</h1>
+        <h1 style={{ fontSize: 22, color: "#182230" }}>Create your trading account first</h1>
         <div style={card}>
-          <label style={label}>Account ka naam</label>
+          <label style={label}>Account name</label>
           <input style={input} value={accName} onChange={(e) => setAccName(e.target.value)} />
           <label style={label}>Starting balance</label>
           <input style={input} inputMode="decimal" value={accBalance} onChange={(e) => setAccBalance(e.target.value)} />
           <div style={{ marginTop: 14 }}>
-            <button style={btn} onClick={createAccount}>Account banao</button>
+            <button style={btn} onClick={createAccount}>Create account</button>
           </div>
         </div>
         {msg ? <p style={{ color: "#DC2626" }}>{msg}</p> : null}
@@ -368,8 +367,8 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
         </div>
         <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 10, background: "#F5F7FA", color: "#182230", fontSize: 15 }}>
           Planned R:R: <b>{formatRR(rr)}</b>
-          {stopBad ? <span style={{ color: "#DC2626" }}> &nbsp;Stop loss galat taraf hai</span> : null}
-          {targetBad ? <span style={{ color: "#DC2626" }}> &nbsp;Take profit galat taraf hai</span> : null}
+          {stopBad ? <span style={{ color: "#DC2626" }}> &nbsp;Stop loss is on the wrong side</span> : null}
+          {targetBad ? <span style={{ color: "#DC2626" }}> &nbsp;Take profit is on the wrong side</span> : null}
         </div>
       </div>
 
@@ -377,7 +376,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
         <div style={grid2}>
           <div>
             <label style={label}>Gross P&amp;L</label>
-            <input style={input} inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} placeholder="loss ke liye -500" />
+            <input style={input} inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} placeholder="Use a minus sign for a loss, e.g. -500" />
           </div>
           <div>
             <label style={label}>Risk amount</label>
@@ -397,20 +396,20 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
       <div style={card}>
         <label style={{ ...label, marginTop: 0 }}>Strategy</label>
         <select style={input} value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-          <option value="">-- koi nahi --</option>
+          <option value="">-- None --</option>
           {strategyOptions.map((n) => (
             <option key={n} value={n}>{n}</option>
           ))}
-          <option value={CUSTOM}>Apni strategy likho...</option>
+          <option value={CUSTOM}>Custom strategy...</option>
         </select>
         {strategy === CUSTOM ? (
-          <input style={{ ...input, marginTop: 8 }} value={customStrategy} onChange={(e) => setCustomStrategy(e.target.value)} placeholder="Strategy ka naam" />
+          <input style={{ ...input, marginTop: 8 }} value={customStrategy} onChange={(e) => setCustomStrategy(e.target.value)} placeholder="Strategy name" />
         ) : null}
-        <label style={label}>Plan follow kiya?</label>
+        <label style={label}>Did you follow your plan?</label>
         <select style={input} value={followed} onChange={(e) => setFollowed(e.target.value)}>
-          <option value="">-- pata nahi --</option>
-          <option value="yes">Haan</option>
-          <option value="no">Nahi</option>
+          <option value="">-- Not sure --</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
         </select>
       </div>
 
@@ -432,24 +431,24 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
           })}
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <input style={input} value={customMistake} onChange={(e) => setCustomMistake(e.target.value)} placeholder="Apni mistake likho" />
+          <input style={input} value={customMistake} onChange={(e) => setCustomMistake(e.target.value)} placeholder="Add your own mistake" />
           <button type="button" style={{ ...btn, background: "#182230" }} onClick={addCustomMistake}>Add</button>
         </div>
       </div>
 
       <div style={card}>
-        <label style={{ ...label, marginTop: 0 }}>Kya sahi kiya?</label>
+        <label style={{ ...label, marginTop: 0 }}>What did you do right?</label>
         <textarea style={input} rows={2} value={didRight} onChange={(e) => setDidRight(e.target.value)} />
-        <label style={label}>Kya galat gaya?</label>
+        <label style={label}>What went wrong?</label>
         <textarea style={input} rows={2} value={wentWrong} onChange={(e) => setWentWrong(e.target.value)} />
-        <label style={label}>Kya seekha?</label>
+        <label style={label}>What did you learn?</label>
         <textarea style={input} rows={2} value={learned} onChange={(e) => setLearned(e.target.value)} />
-        <label style={label}>Aage kya improve karna hai?</label>
+        <label style={label}>What will you improve next time?</label>
         <textarea style={input} rows={2} value={improve} onChange={(e) => setImprove(e.target.value)} />
       </div>
 
       {msg ? <p style={{ color: "#DC2626" }}>{msg}</p> : null}
-            <div style={{ display: "flex", gap: 10 }}>
+      <div style={{ display: "flex", gap: 10 }}>
         <button style={{ ...btn, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>
           {saving ? "Saving..." : mode === "new" ? "Save trade" : "Update trade"}
         </button>
