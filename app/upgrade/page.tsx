@@ -52,11 +52,12 @@ export default function UpgradePage() {
     setIsError(error);
   }
 
-  async function loadReqs() {
+  async function loadReqs(uid: string) {
     const supabase = getSupabase();
     const res = await supabase
       .from("payment_requests")
       .select("id,utr,amount,payment_date,status,admin_note,created_at")
+      .eq("user_id", uid)
       .order("created_at", { ascending: false });
     if (res.error) return show("Could not load your payment requests: " + res.error.message, true);
     setReqs(
@@ -82,7 +83,7 @@ export default function UpgradePage() {
       }
       setUserId(u.user.id);
       setEmail(u.user.email ?? "");
-      const sub = await supabase.from("subscriptions").select("plan,expires_at").maybeSingle();
+      const sub = await supabase.from("subscriptions").select("plan,expires_at").eq("user_id", u.user.id).maybeSingle();
       if (sub.data) {
         const s = sub.data as { plan: string; expires_at: string | null };
         setPlan(s.plan);
@@ -91,7 +92,7 @@ export default function UpgradePage() {
       const month = new Date().toLocaleString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
       const usage = await supabase.from("trade_usage").select("used").eq("month", month).maybeSingle();
       if (usage.data) setUsed(Number((usage.data as { used: number }).used));
-      await loadReqs();
+      await loadReqs(u.user.id);
       setLoading(false);
     }
     init();
@@ -147,14 +148,14 @@ export default function UpgradePage() {
     }
     setUtr("");
     setProof(null);
-    await loadReqs();
+    await loadReqs(userId);
     setBusy(false);
-        show("Payment submitted. The admin will verify it, and Pro will switch on for your account automatically.", false);
+    show("Payment submitted. The admin will verify it, and Pro will switch on for your account automatically.", false);
   }
 
   if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
 
-  const isPro = plan === "pro";
+  const isPro = plan === "pro" && !!expires && new Date(expires) > new Date();
 
   return (
     <main style={{ maxWidth: 680, margin: "0 auto", padding: 16 }}>
@@ -229,7 +230,7 @@ export default function UpgradePage() {
       </div>
 
       <div style={card}>
-                <div style={{ fontWeight: 700, color: INK }}>Step 3: Pro starts automatically</div>
+        <div style={{ fontWeight: 700, color: INK }}>Step 3: Pro starts automatically</div>
         <p style={{ color: MUTED, fontSize: 14 }}>When the admin approves your payment, Pro is switched on for your account for 30 days. Refresh this page to see it. Nothing else to do.</p>
         <p style={{ color: MUTED, fontSize: 13, marginBottom: 0 }}>Have a redeem code instead? <a href="/redeem" style={{ color: GREEN }}>Enter it here</a>.</p>
       </div>
@@ -251,7 +252,7 @@ export default function UpgradePage() {
                 </div>
                 <div style={{ color: MUTED, fontSize: 13 }}>Paid on {r.payment_date}</div>
                 {r.status === "rejected" && r.admin_note ? <div style={{ color: RED, fontSize: 13 }}>Reason: {r.admin_note}</div> : null}
-                                {r.status === "approved" ? <div style={{ color: GREEN, fontSize: 13 }}>Approved. Pro is active on your account.</div> : null}
+                {r.status === "approved" ? <div style={{ color: GREEN, fontSize: 13 }}>Approved. Pro is active on your account.</div> : null}
               </div>
             );
           })
