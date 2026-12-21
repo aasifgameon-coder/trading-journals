@@ -191,6 +191,7 @@ export default function UpgradePage() {
           <ul style={{ paddingLeft: 18, color: INK, fontSize: 14, lineHeight: 1.6 }}>
             <li>Unlimited trades</li>
             <li>5 screenshots per trade</li>
+            <li>CSV and PDF export</li>
             <li>Advanced features as they launch</li>
           </ul>
         </div>
