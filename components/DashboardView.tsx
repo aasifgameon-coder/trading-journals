@@ -9,7 +9,7 @@ type Props = {
   trades: DashTrade[]; // sorted oldest first
   startingBalance: number;
   plan: string;
-    email: string;
+  email: string;
   isAdmin?: boolean;
   today?: Date;
 };
@@ -189,6 +189,7 @@ export default function DashboardView(props: Props) {
           <a href="/trades/new" style={{ padding: "10px 16px", borderRadius: 10, background: "#0D7F51", color: "#fff", textDecoration: "none" }}>Add trade</a>
           <a href="/trades" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>All trades</a>
           <a href="/analyse" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>Analyse</a>
+          <a href="/export" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>Export</a>
           <a href="/upgrade" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>{props.plan === "pro" ? "My plan" : "Upgrade"}</a>
           {props.isAdmin ? <a href="/admin" style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid " + BORDER, background: "#fff", color: INK, textDecoration: "none" }}>Admin</a> : null}
         </div>
