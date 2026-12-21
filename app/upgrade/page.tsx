@@ -149,7 +149,7 @@ export default function UpgradePage() {
     setProof(null);
     await loadReqs();
     setBusy(false);
-    show("Payment submitted. The admin will verify it and send you a redeem code.", false);
+        show("Payment submitted. The admin will verify it, and Pro will switch on for your account automatically.", false);
   }
 
   if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
@@ -229,9 +229,9 @@ export default function UpgradePage() {
       </div>
 
       <div style={card}>
-        <div style={{ fontWeight: 700, color: INK }}>Step 3: Redeem your code</div>
-        <p style={{ color: MUTED, fontSize: 14 }}>Once the admin approves your payment, you will get a code that looks like TJ-XXXX-XXXX-XXXX. Enter it on the redeem page to activate Pro for 30 days.</p>
-        <a href="/redeem" style={btn}>Enter redeem code</a>
+                <div style={{ fontWeight: 700, color: INK }}>Step 3: Pro starts automatically</div>
+        <p style={{ color: MUTED, fontSize: 14 }}>When the admin approves your payment, Pro is switched on for your account for 30 days. Refresh this page to see it. Nothing else to do.</p>
+        <p style={{ color: MUTED, fontSize: 13, marginBottom: 0 }}>Have a redeem code instead? <a href="/redeem" style={{ color: GREEN }}>Enter it here</a>.</p>
       </div>
 
       <div style={card}>
@@ -251,7 +251,7 @@ export default function UpgradePage() {
                 </div>
                 <div style={{ color: MUTED, fontSize: 13 }}>Paid on {r.payment_date}</div>
                 {r.status === "rejected" && r.admin_note ? <div style={{ color: RED, fontSize: 13 }}>Reason: {r.admin_note}</div> : null}
-                {r.status === "approved" ? <div style={{ color: GREEN, fontSize: 13 }}>Approved. The admin will send you your redeem code.</div> : null}
+                                {r.status === "approved" ? <div style={{ color: GREEN, fontSize: 13 }}>Approved. Pro is active on your account.</div> : null}
               </div>
             );
           })
