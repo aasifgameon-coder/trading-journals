@@ -40,7 +40,6 @@ export default function UpgradePage() {
   const [copied, setCopied] = useState(false);
 
   const [utr, setUtr] = useState("");
-  const [amount, setAmount] = useState(String(PRICE));
   const [payDate, setPayDate] = useState(ymd(new Date()));
   const [proof, setProof] = useState<File | null>(null);
   const [msg, setMsg] = useState("");
@@ -112,8 +111,7 @@ export default function UpgradePage() {
     show("", false);
     const cleanUtr = utr.trim();
     if (!/^[A-Za-z0-9]{6,30}$/.test(cleanUtr)) return show("Enter a valid UTR / transaction ID (6 to 30 letters or digits, no spaces).", true);
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) return show("Enter the amount you paid.", true);
+    const amt = PRICE;
     if (!payDate) return show("Choose the payment date.", true);
     if (proof) {
       if (!TYPES[proof.type]) return show("The proof must be a JPG, PNG or WebP image.", true);
@@ -216,8 +214,8 @@ export default function UpgradePage() {
         <div style={{ fontWeight: 700, color: INK }}>Step 2: Submit your payment details</div>
         <label style={label}>UTR / transaction ID</label>
         <input style={input} value={utr} onChange={(e) => setUtr(e.target.value)} placeholder="e.g. 412345678901" />
-        <label style={label}>Amount paid (₹)</label>
-        <input style={input} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <label style={label}>Amount (fixed)</label>
+        <input style={{ ...input, background: "#F5F7FA", color: MUTED }} value={"₹" + PRICE} readOnly />
         <label style={label}>Payment date</label>
         <input style={input} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
         <label style={label}>Payment screenshot (optional, JPG, PNG or WebP, up to 5 MB)</label>
