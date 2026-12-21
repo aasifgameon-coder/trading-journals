@@ -166,17 +166,16 @@ export default function AdminPage() {
     await Promise.all([loadOverview(), loadPays(), loadUsers(search), loadLogs()]);
   }
 
-  async function approve(p: Pay) {
-    if (!window.confirm("Approve the payment of " + money(p.amount) + " from " + p.email + " (UTR " + p.utr + ")? Check that the money has reached your UPI account first.")) return;
+    async function approve(p: Pay) {
+    if (!window.confirm("Approve the payment of " + money(p.amount) + " from " + p.email + " (UTR " + p.utr + ")? Pro will switch on for this user immediately for 30 days. Check that the money has reached your UPI account first.")) return;
     setBusyId(p.id);
     setMsg("");
-    const res = await getSupabase().rpc("admin_approve_payment", { p_payment_id: p.id, p_note: null });
+    const res = await getSupabase().rpc("admin_approve_and_activate", { p_payment_id: p.id, p_note: null });
     setBusyId("");
     if (res.error) return setMsg("Could not approve: " + res.error.message);
-    setRevealed({ code: String(res.data), email: p.email });
-    setCopied(false);
+    setMsg("Done: Pro is now active for " + p.email + " until " + new Date(String(res.data)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) + ".");
     await refreshAll();
-  }
+    }
 
   async function reject(p: Pay) {
     const note = rejectNote.trim();
@@ -281,7 +280,7 @@ export default function AdminPage() {
         </div>
       ) : null}
 
-      {msg ? <p style={{ color: RED, fontSize: 14 }}>{msg}</p> : null}
+            {msg ? <p style={{ color: msg.startsWith("Done:") ? GREEN : RED, fontSize: 14 }}>{msg}</p> : null}
 
       {overview ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, margin: "14px 0" }}>
