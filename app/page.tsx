@@ -70,8 +70,18 @@ export default function Home() {
         <div style={{ color: MUTED, fontSize: 14, marginTop: 6, lineHeight: 1.6 }}>
           <b style={{ color: INK }}>Free:</b> ₹0, 30 trades per month, 1 screenshot per trade.
           <br />
-          <b style={{ color: INK }}>Pro:</b> ₹149 per month, unlimited trades, 5 screenshots per trade.
+          <b style={{ color: INK }}>Pro:</b> ₹149 per month, unlimited trades, 5 screenshots per trade, CSV and PDF export.
         </div>
+      </div>
+
+      <div style={{ marginTop: 32, paddingTop: 16, borderTop: "1px solid " + BORDER, fontSize: 14, color: MUTED }}>
+        <a href="/terms" style={{ color: MUTED }}>Terms</a>
+        {" · "}
+        <a href="/privacy" style={{ color: MUTED }}>Privacy</a>
+        {" · "}
+        <a href="/refund" style={{ color: MUTED }}>Refunds</a>
+        {" · "}
+        <a href="mailto:teamaasifrezabusiness@gmail.com" style={{ color: MUTED }}>Contact</a>
       </div>
     </main>
   );
