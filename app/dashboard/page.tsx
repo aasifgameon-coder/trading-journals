@@ -16,6 +16,7 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("free");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [startingBalance, setStartingBalance] = useState(0);
   const [trades, setTrades] = useState<DashTrade[]>([]);
 
@@ -29,16 +30,20 @@ export default function DashboardPage() {
       }
       setEmail(u.user.email ?? "");
 
-      const subRes = await supabase.from("subscriptions").select("plan").maybeSingle();
+      const profRes = await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
+      if (profRes.data && (profRes.data as { role: string }).role === "admin") setIsAdmin(true);
+
+      const subRes = await supabase.from("subscriptions").select("plan,expires_at").eq("user_id", u.user.id).maybeSingle();
       if (subRes.error) {
-        setError("Plan load nahi hua: " + subRes.error.message);
+        setError("Could not load your plan: " + subRes.error.message);
       } else if (subRes.data) {
-        setPlan(String((subRes.data as { plan: string }).plan));
+        const sd = subRes.data as { plan: string; expires_at: string | null };
+        setPlan(sd.plan === "pro" && sd.expires_at && new Date(sd.expires_at) > new Date() ? "pro" : "free");
       }
 
       const accRes = await supabase.from("trading_accounts").select("starting_balance,manual_balance_adjustment");
       if (accRes.error) {
-        setError("Account load nahi hua: " + accRes.error.message);
+        setError("Could not load your account: " + accRes.error.message);
       } else {
         const rows = (accRes.data ?? []) as { starting_balance: unknown; manual_balance_adjustment: unknown }[];
         let sum = 0;
@@ -57,7 +62,7 @@ export default function DashboardPage() {
           .order("created_at", { ascending: true })
           .range(from, from + pageSize - 1);
         if (tRes.error) {
-          setError("Trades load nahi hue: " + tRes.error.message);
+          setError("Could not load trades: " + tRes.error.message);
           break;
         }
         const rows = (tRes.data ?? []) as Record<string, unknown>[];
@@ -93,7 +98,7 @@ export default function DashboardPage() {
   return (
     <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
       {error ? <p style={{ color: "#DC2626" }}>{error}</p> : null}
-      <DashboardView trades={trades} startingBalance={startingBalance} plan={plan} email={email} />
+      <DashboardView trades={trades} startingBalance={startingBalance} plan={plan} email={email} isAdmin={isAdmin} />
       <div style={{ marginTop: 20 }}>
         <button
           onClick={logout}
