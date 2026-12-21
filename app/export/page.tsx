@@ -60,6 +60,7 @@ export default function ExportPage() {
   const [error, setError] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [range, setRange] = useState<RangeKey>("all");
+  const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -69,6 +70,18 @@ export default function ExportPage() {
         window.location.href = "/login";
         return;
       }
+      const subRes = await supabase.from("subscriptions").select("plan,expires_at").eq("user_id", u.user.id).maybeSingle();
+      const sub = subRes.data as { plan: string; expires_at: string | null } | null;
+      const isPro = !!sub && sub.plan === "pro" && !!sub.expires_at && new Date(sub.expires_at) > new Date();
+      const profRes = await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
+      const prof = profRes.data as { role: string } | null;
+      const isAdmin = !!prof && prof.role === "admin";
+      if (!isPro && !isAdmin) {
+        setAllowed(false);
+        setLoading(false);
+        return;
+      }
+      setAllowed(true);
       const all: Row[] = [];
       let from = 0;
       const pageSize = 1000;
@@ -173,6 +186,17 @@ export default function ExportPage() {
   const td: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid " + BORDER, whiteSpace: "nowrap" };
 
   if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+
+  if (!allowed) {
+    return (
+      <main style={{ maxWidth: 520, margin: "10vh auto", padding: 24, textAlign: "center" }}>
+        <h1 style={{ fontSize: 24, color: INK }}>Export is a Pro feature</h1>
+        <p style={{ color: MUTED }}>Download your trades as CSV or a PDF report with Pro for ₹149 per month.</p>
+        <a href="/upgrade" style={{ display: "inline-block", padding: "12px 20px", borderRadius: 10, background: "#16A36A", color: "#FFFFFF", textDecoration: "none", fontWeight: 600 }}>Upgrade to Pro</a>
+        <div style={{ marginTop: 14 }}><a href="/dashboard" style={{ color: GREEN, fontSize: 15 }}>← Dashboard</a></div>
+      </main>
+    );
+  }
 
   return (
     <main style={{ maxWidth: 900, margin: "0 auto", padding: 16 }}>
