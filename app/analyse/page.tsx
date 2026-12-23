@@ -2,18 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import PageShell from "@/components/PageShell";
 import { computeStats, filterByRange, rangeFor } from "@/lib/stats";
 import type { RangeKey } from "@/lib/stats";
 import { analyse, MIN_SAMPLE } from "@/lib/analyse";
 import type { AnalyseTrade, GroupStat } from "@/lib/analyse";
 
 type Row = AnalyseTrade & { id: string };
-
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
 
 const RANGES: { key: RangeKey; label: string }[] = [
   { key: "all", label: "All time" },
@@ -30,7 +25,7 @@ function money(n: number, sign = false): string {
 }
 
 function tone(n: number): string {
-  return n > 0 ? GREEN : n < 0 ? RED : INK;
+  return n > 0 ? "pos" : n < 0 ? "neg" : "";
 }
 
 function numOrNull(v: unknown): number | null {
@@ -41,36 +36,36 @@ function numOrNull(v: unknown): number | null {
 
 function Table(props: { title: string; hint?: string; rows: GroupStat[]; empty: string }) {
   return (
-    <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 16, marginBottom: 14 }}>
-      <div style={{ fontSize: 17, fontWeight: 600, color: INK }}>{props.title}</div>
-      {props.hint ? <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>{props.hint}</div> : null}
+    <div className="card rise" style={{ marginBottom: 14 }}>
+      <h2 style={{ marginBottom: 2 }}>{props.title}</h2>
+      {props.hint ? <div className="muted" style={{ fontSize: 13 }}>{props.hint}</div> : null}
       {props.rows.length === 0 ? (
-        <div style={{ marginTop: 10, color: MUTED, fontSize: 14 }}>{props.empty}</div>
+        <div className="muted" style={{ marginTop: 10, fontSize: 14 }}>{props.empty}</div>
       ) : (
         <div style={{ overflowX: "auto", marginTop: 10 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, minWidth: 460 }}>
+          <table className="t" style={{ minWidth: 480 }}>
             <thead>
-              <tr style={{ textAlign: "left", color: MUTED }}>
-                <th style={{ padding: "6px 8px 6px 0", fontWeight: 500 }}>Name</th>
-                <th style={{ padding: 6, fontWeight: 500 }}>Trades</th>
-                <th style={{ padding: 6, fontWeight: 500 }}>Win %</th>
-                <th style={{ padding: 6, fontWeight: 500 }}>Net P&amp;L</th>
-                <th style={{ padding: 6, fontWeight: 500 }}>Avg per trade</th>
-                <th style={{ padding: 6, fontWeight: 500 }}>Profit factor</th>
+              <tr>
+                <th>Name</th>
+                <th className="r">Trades</th>
+                <th className="r">Win %</th>
+                <th className="r">Net P&amp;L</th>
+                <th className="r">Avg per trade</th>
+                <th className="r">Profit factor</th>
               </tr>
             </thead>
             <tbody>
               {props.rows.map((g) => (
-                <tr key={g.key} style={{ borderTop: "1px solid " + BORDER, color: INK }}>
-                  <td style={{ padding: "8px 8px 8px 0" }}>
+                <tr key={g.key}>
+                  <td style={{ fontWeight: 600 }}>
                     {g.key}
-                    {g.n < MIN_SAMPLE ? <span style={{ marginLeft: 6, fontSize: 11, color: "#B54708", background: "#FFFAEB", borderRadius: 6, padding: "2px 6px" }}>low sample</span> : null}
+                    {g.n < MIN_SAMPLE ? <span className="tag" style={{ marginLeft: 8, fontSize: 11, color: "#B54708", background: "#FFF4DB" }}>low sample</span> : null}
                   </td>
-                  <td style={{ padding: 8 }}>{g.n}</td>
-                  <td style={{ padding: 8 }}>{g.winRate}%</td>
-                  <td style={{ padding: 8, color: tone(g.netPnl), fontWeight: 600 }}>{money(g.netPnl, true)}</td>
-                  <td style={{ padding: 8, color: tone(g.avgPnl) }}>{money(g.avgPnl, true)}</td>
-                  <td style={{ padding: 8 }}>{g.profitFactor === null ? "-" : g.profitFactor}</td>
+                  <td className="r num">{g.n}</td>
+                  <td className="r num">{g.winRate}%</td>
+                  <td className={"r num " + tone(g.netPnl)} style={{ fontWeight: 700 }}>{money(g.netPnl, true)}</td>
+                  <td className={"r num " + tone(g.avgPnl)}>{money(g.avgPnl, true)}</td>
+                  <td className="r num">{g.profitFactor === null ? "-" : g.profitFactor}</td>
                 </tr>
               ))}
             </tbody>
@@ -81,11 +76,11 @@ function Table(props: { title: string; hint?: string; rows: GroupStat[]; empty: 
   );
 }
 
-function Stat(props: { label: string; value: string; color?: string }) {
+function Stat(props: { label: string; value: string; cls?: string }) {
   return (
-    <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 14 }}>
-      <div style={{ fontSize: 13, color: MUTED }}>{props.label}</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: props.color ?? INK, marginTop: 4 }}>{props.value}</div>
+    <div className="card kpi" style={{ padding: 14 }}>
+      <div className="lab">{props.label}</div>
+      <div className={"val num " + (props.cls ?? "")} style={{ fontSize: 22, marginTop: 4 }}>{props.value}</div>
     </div>
   );
 }
@@ -152,49 +147,43 @@ export default function AnalysePage() {
   const a = useMemo(() => analyse(filtered), [filtered]);
   const s = useMemo(() => computeStats(filtered.map((t) => ({ trade_date: t.trade_date, net_pnl: t.net_pnl, r_multiple: null }))), [filtered]);
 
-  if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+  if (loading) return <PageShell active="analyse"><p className="muted">Loading...</p></PageShell>;
 
   return (
-    <main style={{ maxWidth: 1000, margin: "0 auto", padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ fontSize: 24, color: INK, margin: 0 }}>Analyse</h1>
-        <a href="/dashboard" style={{ color: GREEN, fontSize: 15 }}>← Dashboard</a>
-      </div>
-      {error ? <p style={{ color: RED }}>{error}</p> : null}
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "14px 0" }}>
-        {RANGES.map((r) => {
-          const on = r.key === range;
-          return (
-            <button
-              key={r.key}
-              onClick={() => setRange(r.key)}
-              style={{ padding: "8px 14px", borderRadius: 999, border: "1px solid " + (on ? GREEN : BORDER), background: on ? "#E8F6EF" : "#FFFFFF", color: on ? GREEN : INK, fontSize: 14, cursor: "pointer" }}
-            >
+    <PageShell active="analyse">
+      <div className="page-head rise">
+        <div>
+          <h1>Analyse</h1>
+          <p>See which strategies, days and mistakes make or lose you money.</p>
+        </div>
+        <div className="seg" role="group" aria-label="Date range">
+          {RANGES.map((r) => (
+            <button key={r.key} type="button" className={r.key === range ? "on" : ""} aria-pressed={r.key === range} onClick={() => setRange(r.key)}>
               {r.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
+      {error ? <p className="neg">{error}</p> : null}
 
       {filtered.length === 0 ? (
-        <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 20, color: MUTED }}>
-          There are no trades in this period. Pick another period or <a href="/trades/new" style={{ color: GREEN }}>add a trade</a>.
+        <div className="card rise muted">
+          There are no trades in this period. Pick another period or <a href="/trades/new">add a trade</a>.
         </div>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 14 }}>
+          <div className="grid kpis rise" style={{ marginBottom: 14, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
             <Stat label="Total trades" value={String(s.total)} />
-            <Stat label="Max drawdown" value={money(s.maxDrawdown)} color={s.maxDrawdown > 0 ? RED : INK} />
-            <Stat label="Longest win streak" value={s.longestWinStreak + " trades"} color={GREEN} />
-            <Stat label="Longest loss streak" value={s.longestLossStreak + " trades"} color={RED} />
-            <Stat label="Avg win" value={s.avgWin === null ? "-" : money(s.avgWin)} color={GREEN} />
-            <Stat label="Avg loss" value={s.avgLoss === null ? "-" : money(s.avgLoss)} color={RED} />
-            <Stat label="Best trade" value={s.bestTrade === null ? "-" : money(s.bestTrade, true)} color={GREEN} />
-            <Stat label="Worst trade" value={s.worstTrade === null ? "-" : money(s.worstTrade, true)} color={RED} />
+            <Stat label="Max drawdown" value={money(s.maxDrawdown)} cls={s.maxDrawdown > 0 ? "neg" : ""} />
+            <Stat label="Longest win streak" value={s.longestWinStreak + " trades"} cls="pos" />
+            <Stat label="Longest loss streak" value={s.longestLossStreak + " trades"} cls="neg" />
+            <Stat label="Avg win" value={s.avgWin === null ? "-" : money(s.avgWin)} cls="pos" />
+            <Stat label="Avg loss" value={s.avgLoss === null ? "-" : money(s.avgLoss)} cls="neg" />
+            <Stat label="Best trade" value={s.bestTrade === null ? "-" : money(s.bestTrade, true)} cls="pos" />
+            <Stat label="Worst trade" value={s.worstTrade === null ? "-" : money(s.worstTrade, true)} cls="neg" />
           </div>
 
-          <p style={{ fontSize: 13, color: MUTED, margin: "0 0 14px" }}>
+          <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>
             These tables only summarise your own trades. Groups with fewer than {MIN_SAMPLE} trades are marked &quot;low sample&quot;, so do not draw conclusions from them. They show what happened, not why it happened.
           </p>
 
@@ -207,6 +196,6 @@ export default function AnalysePage() {
           <Table title="Long vs Short" rows={a.direction} empty="No data." />
         </>
       )}
-    </main>
+    </PageShell>
   );
 }
