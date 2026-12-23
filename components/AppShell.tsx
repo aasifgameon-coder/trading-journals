@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Icon from "@/components/Icon";
+import CreatorBadge from "@/components/CreatorBadge";
 import type { IconName } from "@/components/Icon";
 
 export type NavKey = "dashboard" | "trades" | "analyse" | "export" | "plan" | "admin" | "add" | "profile";
@@ -70,10 +71,13 @@ export default function AppShell(props: Props) {
   return (
     <div className="shell">
       <aside className="side">
-        <a href="/dashboard" className="brand">
-          <span className="brand-mark"><Icon name="trending" size={17} /></span>
-          Trading Journals
-        </a>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <a href="/dashboard" className="brand">
+            <span className="brand-mark"><Icon name="trending" size={17} /></span>
+            Trading Journals
+          </a>
+          <CreatorBadge />
+        </div>
         <a href="/trades/new" className="btn btn-primary add"><Icon name="plus" size={18} />Add trade</a>
         <nav className="nav" aria-label="Main">
           {items.map((it) => (
@@ -99,10 +103,13 @@ export default function AppShell(props: Props) {
 
       <div>
         <header className="top">
-          <a href="/dashboard" className="brand">
-            <span className="brand-mark"><Icon name="trending" size={17} /></span>
-            Trading Journals
-          </a>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <a href="/dashboard" className="brand">
+              <span className="brand-mark"><Icon name="trending" size={17} /></span>
+              Trading Journals
+            </a>
+            <CreatorBadge />
+          </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <a href="/export" className="btn btn-sm btn-ghost" aria-label="Export" style={{ padding: "8px 10px" }}><Icon name="download" size={18} /></a>
             <details style={{ position: "relative" }}>
