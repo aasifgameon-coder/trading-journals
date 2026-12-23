@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
-import { ymd } from "@/lib/stats";
+import PageShell from "@/components/PageShell";
+import Icon from "@/components/Icon";
 
 type Req = { id: string; utr: string; amount: number; payment_date: string; status: string; admin_note: string | null; created_at: string };
 
@@ -10,23 +11,17 @@ const UPI_ID = "rezaaasif@fam";
 const PRICE = 149;
 const UPI_LINK = "upi://pay?pa=" + UPI_ID + "&pn=Trading%20Journals&am=" + PRICE + "&cu=INR&tn=Trading%20Journals%20Pro";
 
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-const card: React.CSSProperties = { background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 16, marginBottom: 14 };
-const label: React.CSSProperties = { display: "block", fontSize: 13, color: MUTED, marginBottom: 4, marginTop: 12 };
-const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", border: "1px solid " + BORDER, borderRadius: 10, fontSize: 16, background: "#FFFFFF", color: INK };
-const btn: React.CSSProperties = { padding: "12px 18px", borderRadius: 10, border: "none", background: "#16A36A", color: "#FFFFFF", fontSize: 16, fontWeight: 600, cursor: "pointer", textDecoration: "none", display: "inline-block" };
+function todayIST(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
 
 function badge(status: string): { text: string; color: string; bg: string } {
-  if (status === "approved") return { text: "Approved", color: GREEN, bg: "#E8F6EF" };
-  if (status === "rejected") return { text: "Rejected", color: RED, bg: "#FEF2F2" };
-  return { text: "Pending review", color: "#B54708", bg: "#FFFAEB" };
+  if (status === "approved") return { text: "Approved", color: "var(--brand-ink)", bg: "var(--brand-tint)" };
+  if (status === "rejected") return { text: "Rejected", color: "var(--loss)", bg: "var(--loss-tint)" };
+  return { text: "Pending review", color: "#B54708", bg: "#FFF4DB" };
 }
 
 export default function UpgradePage() {
@@ -40,7 +35,6 @@ export default function UpgradePage() {
   const [copied, setCopied] = useState(false);
 
   const [utr, setUtr] = useState("");
-  const [payDate, setPayDate] = useState(ymd(new Date()));
   const [proof, setProof] = useState<File | null>(null);
   const [msg, setMsg] = useState("");
   const [isError, setIsError] = useState(false);
@@ -110,39 +104,38 @@ export default function UpgradePage() {
   async function submit() {
     show("", false);
     const cleanUtr = utr.trim();
-    if (!/^[A-Za-z0-9]{6,30}$/.test(cleanUtr)) return show("Enter a valid UTR / transaction ID (6 to 30 letters or digits, no spaces).", true);
-    const amt = PRICE;
-    if (!payDate) return show("Choose the payment date.", true);
-    if (proof) {
-      if (!TYPES[proof.type]) return show("The proof must be a JPG, PNG or WebP image.", true);
-      if (proof.size > MAX_BYTES) return show("The proof image is too large. The maximum size is 5 MB.", true);
-    }
+    if (!/^[0-9]{12}$/.test(cleanUtr)) return show("Enter the 12-digit UTR from your UPI app. It has numbers only, no letters or spaces.", true);
+    if (!proof) return show("Please attach the screenshot of your payment.", true);
+    if (!TYPES[proof.type]) return show("The proof must be a JPG, PNG or WebP image.", true);
+    if (proof.size > MAX_BYTES) return show("The proof image is too large. The maximum size is 5 MB.", true);
 
     setBusy(true);
     const supabase = getSupabase();
-    let proofPath: string | null = null;
-    if (proof) {
-      proofPath = userId + "/" + Date.now() + "." + TYPES[proof.type];
-      const up = await supabase.storage.from("payment-proofs").upload(proofPath, proof, { contentType: proof.type, upsert: false });
-      if (up.error) {
-        setBusy(false);
-        return show("Could not upload the proof: " + up.error.message, true);
-      }
+    const proofPath = userId + "/" + Date.now() + "." + TYPES[proof.type];
+    const up = await supabase.storage.from("payment-proofs").upload(proofPath, proof, { contentType: proof.type, upsert: false });
+    if (up.error) {
+      setBusy(false);
+      return show("Could not upload the proof: " + up.error.message, true);
     }
     const ins = await supabase.from("payment_requests").insert({
       user_id: userId,
       email,
       utr: cleanUtr,
-      amount: amt,
-      payment_date: payDate,
+      amount: PRICE,
+      payment_date: todayIST(),
       proof_path: proofPath,
       status: "pending",
     });
     if (ins.error) {
-      if (proofPath) await supabase.storage.from("payment-proofs").remove([proofPath]);
+      await supabase.storage.from("payment-proofs").remove([proofPath]);
       setBusy(false);
-      if (ins.error.message.includes("payment_utr_unique")) return show("This UTR has already been submitted. If you think this is a mistake, contact support.", true);
-      return show("Could not submit your request: " + ins.error.message, true);
+      const m = ins.error.message;
+      if (m.includes("payment_utr_unique")) return show("This UTR has already been submitted. If you think this is a mistake, contact support.", true);
+      if (m.includes("INVALID_UTR")) return show("This is not a valid UTR. Enter the 12-digit number from your UPI app.", true);
+      if (m.includes("PROOF_REQUIRED")) return show("Please attach the screenshot of your payment.", true);
+      if (m.includes("TOO_MANY_PENDING")) return show("You already have 2 payments waiting for review. Please wait for the admin to check them.", true);
+      if (m.includes("TOO_MANY_ATTEMPTS")) return show("Too many attempts today. Please try again tomorrow or contact support.", true);
+      return show("Could not submit your request: " + m, true);
     }
     setUtr("");
     setProof(null);
@@ -151,112 +144,119 @@ export default function UpgradePage() {
     show("Payment submitted. The admin will verify it, and Pro will switch on for your account automatically.", false);
   }
 
-  if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+  if (loading) return <PageShell active="plan"><p className="muted">Loading...</p></PageShell>;
 
   const isPro = plan === "pro" && !!expires && new Date(expires) > new Date();
 
   return (
-    <main style={{ maxWidth: 680, margin: "0 auto", padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ fontSize: 24, color: INK, margin: 0 }}>Upgrade to Pro</h1>
-        <a href="/dashboard" style={{ color: GREEN, fontSize: 15 }}>← Dashboard</a>
-      </div>
-
-      <div style={{ ...card, marginTop: 14 }}>
-        <div style={{ fontSize: 13, color: MUTED }}>Your plan</div>
-        <div style={{ fontSize: 22, fontWeight: 700, color: isPro ? GREEN : INK }}>{isPro ? "Pro" : "Free"}</div>
-        {isPro && expires ? <div style={{ color: MUTED, fontSize: 14 }}>Active until {new Date(expires).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div> : null}
-        {!isPro ? (
-          <div style={{ color: used >= 30 ? RED : MUTED, fontSize: 14, marginTop: 4 }}>
-            Trades used this month: <b>{used} / 30</b>{used >= 30 ? ". Limit reached. Upgrade to keep adding trades." : ""}
+    <PageShell active="plan">
+      <div style={{ maxWidth: 720, margin: "0 auto" }}>
+        <div className="page-head rise">
+          <div>
+            <h1>{isPro ? "My plan" : "Upgrade to Pro"}</h1>
+            <p>Pay by UPI. Pro switches on after the admin checks your payment.</p>
           </div>
-        ) : null}
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 14 }}>
-        <div style={{ ...card, marginBottom: 0 }}>
-          <div style={{ fontWeight: 700, color: INK }}>Free</div>
-          <div style={{ color: MUTED, fontSize: 14, marginTop: 4 }}>₹0</div>
-          <ul style={{ paddingLeft: 18, color: INK, fontSize: 14, lineHeight: 1.6 }}>
-            <li>30 trades per month</li>
-            <li>1 screenshot per trade</li>
-            <li>Dashboard and Analyse</li>
-          </ul>
         </div>
-        <div style={{ ...card, marginBottom: 0, borderColor: GREEN }}>
-          <div style={{ fontWeight: 700, color: GREEN }}>Pro</div>
-          <div style={{ color: MUTED, fontSize: 14, marginTop: 4 }}>₹{PRICE} per month</div>
-          <ul style={{ paddingLeft: 18, color: INK, fontSize: 14, lineHeight: 1.6 }}>
-            <li>Unlimited trades</li>
-            <li>5 screenshots per trade</li>
-            <li>CSV and PDF export</li>
-            <li>Advanced features as they launch</li>
-          </ul>
+
+        <div className="card rise" style={{ marginBottom: 14 }}>
+          <div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Your plan</div>
+          <div style={{ fontSize: 24, fontWeight: 800 }} className={isPro ? "pos" : ""}>{isPro ? "Pro" : "Free"}</div>
+          {isPro && expires ? <div className="muted" style={{ fontSize: 14 }}>Active until {new Date(expires).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div> : null}
+          {!isPro ? (
+            <div className={used >= 30 ? "neg" : "muted"} style={{ fontSize: 14, marginTop: 4 }}>
+              Trades used this month: <b>{used} / 30</b>{used >= 30 ? ". Limit reached. Upgrade to keep adding trades." : ""}
+            </div>
+          ) : null}
         </div>
-      </div>
 
-      <div style={card}>
-        <div style={{ fontWeight: 700, color: INK, marginBottom: 6 }}>Step 1: Pay ₹{PRICE} by UPI</div>
-        <div style={{ color: MUTED, fontSize: 14 }}>UPI ID</div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
-          <code style={{ fontSize: 17, color: INK, background: "#F5F7FA", padding: "8px 12px", borderRadius: 8 }}>{UPI_ID}</code>
-          <button type="button" onClick={copyUpi} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid " + BORDER, background: "#FFFFFF", color: INK, cursor: "pointer" }}>
-            {copied ? "Copied" : "Copy"}
-          </button>
-          <a href={UPI_LINK} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid " + BORDER, background: "#FFFFFF", color: INK, textDecoration: "none" }}>Open UPI app</a>
+        <div className="grid rise" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", marginBottom: 14 }}>
+          <div className="card">
+            <b>Free</b>
+            <div className="muted" style={{ fontSize: 14, marginTop: 2 }}>₹0</div>
+            <ul className="ticks">
+              <li><Icon name="check" size={17} />30 trades per month</li>
+              <li><Icon name="check" size={17} />1 screenshot per trade</li>
+              <li><Icon name="check" size={17} />Dashboard and Analyse</li>
+            </ul>
+          </div>
+          <div className="card plan pro" style={{ padding: 18 }}>
+            <b className="pos">Pro</b>
+            <div className="muted" style={{ fontSize: 14, marginTop: 2 }}>₹{PRICE} for 30 days</div>
+            <ul className="ticks">
+              <li><Icon name="check" size={17} />Unlimited trades</li>
+              <li><Icon name="check" size={17} />5 screenshots per trade</li>
+              <li><Icon name="check" size={17} />CSV and PDF export</li>
+            </ul>
+          </div>
         </div>
-        <p style={{ color: MUTED, fontSize: 13, marginBottom: 0 }}>
-          After paying, copy the UTR (transaction reference number) from your UPI app and submit it below. Payments are verified by hand, so access is not instant.
-        </p>
-      </div>
 
-      <div style={card}>
-        <div style={{ fontWeight: 700, color: INK }}>Step 2: Submit your payment details</div>
-        <label style={label}>UTR / transaction ID</label>
-        <input style={input} value={utr} onChange={(e) => setUtr(e.target.value)} placeholder="e.g. 412345678901" />
-        <label style={label}>Amount (fixed)</label>
-        <input style={{ ...input, background: "#F5F7FA", color: MUTED }} value={"₹" + PRICE} readOnly />
-        <label style={label}>Payment date</label>
-        <input style={input} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
-        <label style={label}>Payment screenshot (optional, JPG, PNG or WebP, up to 5 MB)</label>
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProof(e.target.files && e.target.files[0] ? e.target.files[0] : null)} />
-        {msg ? <p style={{ color: isError ? RED : GREEN, fontSize: 14 }}>{msg}</p> : null}
-        <div style={{ marginTop: 14 }}>
-          <button style={{ ...btn, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
-            {busy ? "Submitting..." : "Submit payment"}
-          </button>
+        <div className="card rise" style={{ marginBottom: 14 }}>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>Step 1: Pay ₹{PRICE} by UPI</div>
+          <div className="muted" style={{ fontSize: 13 }}>UPI ID</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+            <code style={{ fontSize: 17, background: "var(--soft)", padding: "8px 12px", borderRadius: 8 }}>{UPI_ID}</code>
+            <button type="button" className="btn btn-sm" onClick={copyUpi}>{copied ? "Copied" : "Copy"}</button>
+            <a href={UPI_LINK} className="btn btn-sm">Open UPI app</a>
+          </div>
+          <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
+            After paying, copy the 12-digit UTR (transaction reference number) from your UPI app and take a screenshot of the payment. Payments are verified by hand, so access is not instant.
+          </p>
         </div>
-      </div>
 
-      <div style={card}>
-        <div style={{ fontWeight: 700, color: INK }}>Step 3: Pro starts automatically</div>
-        <p style={{ color: MUTED, fontSize: 14 }}>When the admin approves your payment, Pro is switched on for your account for 30 days. Refresh this page to see it. Nothing else to do.</p>
-        <p style={{ color: MUTED, fontSize: 13, marginBottom: 0 }}>Have a redeem code instead? <a href="/redeem" style={{ color: GREEN }}>Enter it here</a>.</p>
-      </div>
+        <div className="card rise" style={{ marginBottom: 14 }}>
+          <div style={{ fontWeight: 700 }}>Step 2: Submit your payment details</div>
+          <label className="fl" style={{ marginTop: 14 }}>UTR / transaction ID (12 digits)</label>
+          <input className="f" value={utr} inputMode="numeric" maxLength={12} onChange={(e) => setUtr(e.target.value.replace(/[^0-9]/g, ""))} placeholder="e.g. 412345678901" />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
+            <div>
+              <label className="fl">Amount (fixed)</label>
+              <input className="f" style={{ background: "var(--soft)", color: "var(--muted)" }} value={"₹" + PRICE} readOnly />
+            </div>
+            <div>
+              <label className="fl">Payment date (today)</label>
+              <input className="f" style={{ background: "var(--soft)", color: "var(--muted)" }} value={todayIST()} readOnly />
+            </div>
+          </div>
+          <label className="fl" style={{ marginTop: 14 }}>Payment screenshot (required, JPG, PNG or WebP, up to 5 MB)</label>
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProof(e.target.files && e.target.files[0] ? e.target.files[0] : null)} />
+          {msg ? <p className={isError ? "neg" : "pos"} style={{ fontSize: 14 }}>{msg}</p> : null}
+          <div style={{ marginTop: 14 }}>
+            <button type="button" className="btn btn-primary" style={{ opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
+              {busy ? "Submitting..." : "Submit payment"}
+            </button>
+          </div>
+        </div>
 
-      <div style={card}>
-        <div style={{ fontWeight: 700, color: INK, marginBottom: 8 }}>Your payment requests</div>
-        {reqs.length === 0 ? (
-          <div style={{ color: MUTED, fontSize: 14 }}>No payment requests yet.</div>
-        ) : (
-          reqs.map((r) => {
-            const b = badge(r.status);
-            return (
-              <div key={r.id} style={{ borderTop: "1px solid " + BORDER, padding: "10px 0" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <div style={{ color: INK, fontSize: 14 }}>
-                    <b>UTR {r.utr}</b> · ₹{r.amount.toLocaleString("en-IN")}
+        <div className="card rise" style={{ marginBottom: 14 }}>
+          <div style={{ fontWeight: 700 }}>Step 3: Pro starts automatically</div>
+          <p className="muted" style={{ fontSize: 14 }}>When the admin approves your payment, Pro is switched on for your account for 30 days. Refresh this page to see it. Nothing else to do.</p>
+          <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>Have a redeem code instead? <a href="/redeem">Enter it here</a>.</p>
+        </div>
+
+        <div className="card rise" style={{ marginBottom: 24 }}>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>Your payment requests</div>
+          {reqs.length === 0 ? (
+            <div className="muted" style={{ fontSize: 14 }}>No payment requests yet.</div>
+          ) : (
+            reqs.map((r) => {
+              const b = badge(r.status);
+              return (
+                <div key={r.id} style={{ borderTop: "1px solid var(--line)", padding: "10px 0" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <div style={{ fontSize: 14 }}>
+                      <b>UTR {r.utr}</b> · ₹{r.amount.toLocaleString("en-IN")}
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: b.color, background: b.bg, borderRadius: 999, padding: "3px 10px" }}>{b.text}</span>
                   </div>
-                  <span style={{ fontSize: 12, color: b.color, background: b.bg, borderRadius: 999, padding: "3px 10px" }}>{b.text}</span>
+                  <div className="muted" style={{ fontSize: 13 }}>Paid on {r.payment_date}</div>
+                  {r.status === "rejected" && r.admin_note ? <div className="neg" style={{ fontSize: 13 }}>Reason: {r.admin_note}</div> : null}
+                  {r.status === "approved" ? <div className="pos" style={{ fontSize: 13 }}>Approved. Pro is active on your account.</div> : null}
                 </div>
-                <div style={{ color: MUTED, fontSize: 13 }}>Paid on {r.payment_date}</div>
-                {r.status === "rejected" && r.admin_note ? <div style={{ color: RED, fontSize: 13 }}>Reason: {r.admin_note}</div> : null}
-                {r.status === "approved" ? <div style={{ color: GREEN, fontSize: 13 }}>Approved. Pro is active on your account.</div> : null}
-              </div>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </div>
       </div>
-    </main>
+    </PageShell>
   );
 }
