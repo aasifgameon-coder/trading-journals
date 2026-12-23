@@ -3,9 +3,6 @@
 import { useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 
-const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "12px 14px", border: "1px solid #E5E7EB", borderRadius: 10, fontSize: 16, background: "#FFFFFF", color: "#182230" };
-const btn: React.CSSProperties = { width: "100%", padding: "13px 18px", borderRadius: 10, border: "none", background: "#16A36A", color: "#FFFFFF", fontSize: 16, fontWeight: 600, cursor: "pointer" };
-
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -43,43 +40,48 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 400, margin: "8vh auto", padding: 20 }}>
-      <h1 style={{ fontSize: 26, color: "#182230", marginBottom: 4 }}>Trading Journals</h1>
-      <p style={{ color: "#667085", marginTop: 0 }}>{mode === "login" ? "Log in to your account" : "Create your free account"}</p>
+    <main style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div className="card rise" style={{ width: "100%", maxWidth: 400, padding: 26 }}>
+        <a href="/" className="brand" style={{ marginBottom: 14, display: "inline-flex" }}>
+          <span className="brand-mark" />
+          <span>Trading Journals</span>
+        </a>
+        <h1 style={{ marginBottom: 2 }}>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+        <p className="muted" style={{ marginTop: 0 }}>{mode === "login" ? "Log in to your account" : "Start free. 30 trades every month."}</p>
 
-      <label style={{ display: "block", fontSize: 13, color: "#667085", margin: "14px 0 4px" }}>Email</label>
-      <input style={input} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="fl" style={{ marginTop: 14 }}>Email</label>
+        <input className="f" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
 
-      <label style={{ display: "block", fontSize: 13, color: "#667085", margin: "14px 0 4px" }}>Password</label>
-      <input
-        style={input}
-        type="password"
-        autoComplete={mode === "login" ? "current-password" : "new-password"}
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
+        <label className="fl" style={{ marginTop: 14 }}>Password</label>
+        <input
+          className="f"
+          type="password"
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+        />
 
-      {msg ? <p style={{ color: isError ? "#DC2626" : "#0B7A4B", fontSize: 14 }}>{msg}</p> : null}
+        {msg ? <p className={isError ? "neg" : "pos"} style={{ fontSize: 14 }}>{msg}</p> : null}
 
-      <div style={{ marginTop: 16 }}>
-        <button style={{ ...btn, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
+        <button type="button" className="btn btn-primary btn-lg" style={{ width: "100%", marginTop: 16, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
           {busy ? "Please wait..." : mode === "login" ? "Log in" : "Sign up"}
         </button>
-      </div>
 
-      <p style={{ textAlign: "center", color: "#667085", fontSize: 14, marginTop: 18 }}>
-        {mode === "login" ? "New here? " : "Already have an account? "}
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === "login" ? "signup" : "login");
-            show("", false);
-          }}
-          style={{ background: "none", border: "none", color: "#0B7A4B", fontSize: 14, cursor: "pointer", padding: 0, textDecoration: "underline" }}
-        >
-          {mode === "login" ? "Create an account" : "Log in"}
-        </button>
-      </p>
+        <p className="muted" style={{ textAlign: "center", fontSize: 14, marginTop: 18, marginBottom: 0 }}>
+          {mode === "login" ? "New here? " : "Already have an account? "}
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === "login" ? "signup" : "login");
+              show("", false);
+            }}
+            style={{ background: "none", border: "none", color: "var(--brand-ink)", fontSize: 14, fontWeight: 600, cursor: "pointer", padding: 0, textDecoration: "underline" }}
+          >
+            {mode === "login" ? "Create an account" : "Log in"}
+          </button>
+        </p>
+      </div>
     </main>
   );
 }
