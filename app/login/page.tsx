@@ -5,6 +5,7 @@ import { getSupabase } from "@/lib/supabase";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState("");
@@ -20,6 +21,7 @@ export default function LoginPage() {
     show("", false);
     const e = email.trim();
     if (!e || !password) return show("Enter your email and password.", true);
+    if (mode === "signup" && name.trim().length < 2) return show("Enter your full name.", true);
     if (mode === "signup" && password.length < 8) return show("Use a password with at least 8 characters.", true);
     setBusy(true);
     const supabase = getSupabase();
@@ -27,7 +29,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signUp({
         email: e,
         password,
-        options: { emailRedirectTo: window.location.origin + "/auth/callback" },
+        options: { emailRedirectTo: window.location.origin + "/auth/callback", data: { full_name: name.trim().slice(0, 80) } },
       });
       setBusy(false);
       if (error) return show("Sign up failed: " + error.message, true);
@@ -39,18 +41,42 @@ export default function LoginPage() {
     window.location.href = "/dashboard";
   }
 
+  function switchMode(m: "login" | "signup") {
+    setMode(m);
+    show("", false);
+  }
+
   return (
     <main style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-      <div className="card rise" style={{ width: "100%", maxWidth: 400, padding: 26 }}>
-        <a href="/" className="brand" style={{ marginBottom: 14, display: "inline-flex" }}>
+      <div className="card rise" style={{ width: "100%", maxWidth: 420, padding: 26 }}>
+        <a href="/" className="brand" style={{ marginBottom: 18, display: "inline-flex" }}>
           <span className="brand-mark" />
           <span>Trading Journals</span>
         </a>
-        <h1 style={{ marginBottom: 2 }}>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p className="muted" style={{ marginTop: 0 }}>{mode === "login" ? "Log in to your account" : "Start free. 30 trades every month."}</p>
+
+        <div className="seg" role="tablist" aria-label="Log in or sign up" style={{ display: "flex", width: "100%" }}>
+          <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "on" : ""} style={{ flex: 1 }} onClick={() => switchMode("login")}>
+            Log in
+          </button>
+          <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "on" : ""} style={{ flex: 1 }} onClick={() => switchMode("signup")}>
+            Sign up
+          </button>
+        </div>
+
+        <h1 style={{ margin: "20px 0 2px" }}>{mode === "login" ? "Welcome back" : "Create your free account"}</h1>
+        <p className="muted" style={{ marginTop: 0 }}>
+          {mode === "login" ? "Log in to see your journal." : "30 trades every month, free. No card needed."}
+        </p>
+
+        {mode === "signup" ? (
+          <>
+            <label className="fl" style={{ marginTop: 14 }}>Full name</label>
+            <input className="f" type="text" autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+          </>
+        ) : null}
 
         <label className="fl" style={{ marginTop: 14 }}>Email</label>
-        <input className="f" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input className="f" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
 
         <label className="fl" style={{ marginTop: 14 }}>Password</label>
         <input
@@ -60,26 +86,17 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+          placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
         />
 
         {msg ? <p className={isError ? "neg" : "pos"} style={{ fontSize: 14 }}>{msg}</p> : null}
 
-        <button type="button" className="btn btn-primary btn-lg" style={{ width: "100%", marginTop: 16, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
-          {busy ? "Please wait..." : mode === "login" ? "Log in" : "Sign up"}
+        <button type="button" className="btn btn-primary btn-lg" style={{ width: "100%", marginTop: 18, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
+          {busy ? "Please wait..." : mode === "login" ? "Log in" : "Create free account"}
         </button>
 
-        <p className="muted" style={{ textAlign: "center", fontSize: 14, marginTop: 18, marginBottom: 0 }}>
-          {mode === "login" ? "New here? " : "Already have an account? "}
-          <button
-            type="button"
-            onClick={() => {
-              setMode(mode === "login" ? "signup" : "login");
-              show("", false);
-            }}
-            style={{ background: "none", border: "none", color: "var(--brand-ink)", fontSize: 14, fontWeight: 600, cursor: "pointer", padding: 0, textDecoration: "underline" }}
-          >
-            {mode === "login" ? "Create an account" : "Log in"}
-          </button>
+        <p className="muted" style={{ textAlign: "center", fontSize: 13, marginTop: 16, marginBottom: 0 }}>
+          {mode === "login" ? "New here? Tap Sign up above." : "You will get a verification email. Confirm it, then log in."}
         </p>
       </div>
     </main>
