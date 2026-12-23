@@ -1,4 +1,5 @@
 import Icon from "@/components/Icon";
+import CreatorBadge from "@/components/CreatorBadge";
 
 const CONTACT = "teamaasifrezabusiness@gmail.com";
 
@@ -23,10 +24,13 @@ export default function Home() {
     <div>
       <div className="l-wrap">
         <header className="l-head">
-          <a href="/" className="brand">
-            <span className="brand-mark"><Icon name="trending" size={17} /></span>
-            Trading Journals
-          </a>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <a href="/" className="brand">
+              <span className="brand-mark"><Icon name="trending" size={17} /></span>
+              Trading Journals
+            </a>
+            <CreatorBadge />
+          </div>
           <nav className="l-links" aria-label="Sections">
             <a href="#features">Features</a>
             <a href="#pricing">Pricing</a>
