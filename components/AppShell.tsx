@@ -1,10 +1,11 @@
 "use client";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Icon from "@/components/Icon";
 import type { IconName } from "@/components/Icon";
 
-export type NavKey = "dashboard" | "trades" | "analyse" | "export" | "plan" | "admin" | "add";
+export type NavKey = "dashboard" | "trades" | "analyse" | "export" | "plan" | "admin" | "add" | "profile";
 
 type Props = {
   active: NavKey;
@@ -19,8 +20,44 @@ async function logout() {
   window.location.href = "/login";
 }
 
+function Avatar(props: { url: string; name: string; email: string; size: number }) {
+  const letter = (props.name || props.email || "?").trim().charAt(0).toUpperCase();
+  const s = props.size;
+  if (props.url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={props.url} alt="" width={s} height={s} style={{ width: s, height: s, borderRadius: "50%", objectFit: "cover", display: "block", flex: "none" }} />;
+  }
+  return (
+    <span style={{ width: s, height: s, borderRadius: "50%", background: "var(--brand-tint)", color: "var(--brand-ink)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: s * 0.42, flex: "none" }}>{letter}</span>
+  );
+}
+
 export default function AppShell(props: Props) {
   const pro = props.plan === "pro";
+  const [name, setName] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+
+  useEffect(() => {
+    async function loadProfile() {
+      try {
+        const supabase = getSupabase();
+        const { data: u } = await supabase.auth.getUser();
+        if (!u.user) return;
+        const res = await supabase.from("user_profiles").select("full_name,avatar_path").eq("user_id", u.user.id).maybeSingle();
+        if (!res.data) return;
+        const row = res.data as { full_name: string | null; avatar_path: string | null };
+        setName(row.full_name ?? "");
+        if (row.avatar_path) {
+          const signed = await supabase.storage.from("avatars").createSignedUrl(row.avatar_path, 3600);
+          if (signed.data && signed.data.signedUrl) setAvatarUrl(signed.data.signedUrl);
+        }
+      } catch {
+        // The profile is optional, so the menu works without it.
+      }
+    }
+    loadProfile();
+  }, []);
+
   const items: { key: NavKey; href: string; label: string; icon: IconName }[] = [
     { key: "dashboard", href: "/dashboard", label: "Dashboard", icon: "dashboard" },
     { key: "trades", href: "/trades", label: "Trades", icon: "list" },
@@ -47,8 +84,13 @@ export default function AppShell(props: Props) {
           ))}
         </nav>
         <div className="side-foot">
-          <b title={props.email}>{props.email}</b>
-          <span className={"plan-chip" + (pro ? " pro" : "")}>{pro ? "Pro" : "Free plan"}</span>
+          <a href="/profile" title="My profile" style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, margin: "0 -8px", borderRadius: 12, textDecoration: "none", background: props.active === "profile" ? "var(--soft)" : "transparent" }}>
+            <Avatar url={avatarUrl} name={name} email={props.email} size={38} />
+            <span style={{ minWidth: 0 }}>
+              <b title={props.email} style={{ display: "block", color: "var(--ink)", fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name || props.email}</b>
+              <span className={"plan-chip" + (pro ? " pro" : "")}>{pro ? "Pro" : "Free plan"}</span>
+            </span>
+          </a>
           <div>
             <button type="button" className="logout" onClick={logout}><Icon name="logout" size={16} />Log out</button>
           </div>
@@ -61,19 +103,26 @@ export default function AppShell(props: Props) {
             <span className="brand-mark"><Icon name="trending" size={17} /></span>
             Trading Journals
           </a>
-          <details style={{ position: "relative" }}>
-            <summary className="btn btn-ghost" style={{ listStyle: "none", padding: "8px 10px" }} aria-label="Menu">
-              <span className={"plan-chip" + (pro ? " pro" : "")}>{pro ? "Pro" : "Free"}</span>
-            </summary>
-            <div className="card" style={{ position: "absolute", right: 0, top: 44, minWidth: 210, padding: 8, zIndex: 30 }}>
-              <div style={{ padding: "6px 10px", fontSize: 12.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>{props.email}</div>
-              <nav className="nav" style={{ marginTop: 0 }}>
-                <a href="/export"><Icon name="download" size={18} />Export</a>
-                {props.isAdmin ? <a href="/admin"><Icon name="shield" size={18} />Admin</a> : null}
-              </nav>
-              <button type="button" className="logout" style={{ padding: "8px 12px" }} onClick={logout}><Icon name="logout" size={16} />Log out</button>
-            </div>
-          </details>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <a href="/export" className="btn btn-sm btn-ghost" aria-label="Export" style={{ padding: "8px 10px" }}><Icon name="download" size={18} /></a>
+            <details style={{ position: "relative" }}>
+              <summary aria-label="Profile menu" style={{ listStyle: "none", cursor: "pointer", display: "block" }}>
+                <Avatar url={avatarUrl} name={name} email={props.email} size={34} />
+              </summary>
+              <div className="card" style={{ position: "absolute", right: 0, top: 44, minWidth: 220, padding: 8, zIndex: 30 }}>
+                <div style={{ padding: "6px 10px", fontSize: 12.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {name ? <b style={{ display: "block", color: "var(--ink)", fontSize: 14 }}>{name}</b> : null}
+                  {props.email} · {pro ? "Pro" : "Free"}
+                </div>
+                <nav className="nav" style={{ marginTop: 0 }}>
+                  <a href="/profile"><Icon name="book" size={18} />My profile</a>
+                  <a href="/export"><Icon name="download" size={18} />Export</a>
+                  {props.isAdmin ? <a href="/admin"><Icon name="shield" size={18} />Admin</a> : null}
+                </nav>
+                <button type="button" className="logout" style={{ padding: "8px 12px" }} onClick={logout}><Icon name="logout" size={16} />Log out</button>
+              </div>
+            </details>
+          </div>
         </header>
 
         <main className="main">{props.children}</main>
