@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { plannedRR, formatRR, ymd } from "@/lib/stats";
+import PageShell from "@/components/PageShell";
 
 const MARKETS: { value: string; label: string }[] = [
   { value: "indian_equity", label: "Indian equity" },
@@ -29,11 +30,13 @@ function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
 
-const card: React.CSSProperties = { background: "#FFFFFF", border: "1px solid #E5E7EB", borderRadius: 14, padding: 16, marginBottom: 14 };
-const label: React.CSSProperties = { display: "block", fontSize: 13, color: "#667085", marginBottom: 4, marginTop: 10 };
-const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", border: "1px solid #E5E7EB", borderRadius: 10, fontSize: 16, background: "#FFFFFF", color: "#182230" };
-const btn: React.CSSProperties = { padding: "12px 18px", borderRadius: 10, border: "none", background: "#16A36A", color: "#FFFFFF", fontSize: 16, fontWeight: 600, cursor: "pointer" };
+const card: React.CSSProperties = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: 18, marginBottom: 14, boxShadow: "var(--shadow)" };
+const label: React.CSSProperties = { display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--muted)", marginBottom: 6, marginTop: 12 };
+const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 13px", border: "1px solid var(--line)", borderRadius: 10, fontSize: 16, fontFamily: "inherit", background: "#FFFFFF", color: "var(--ink)" };
+const btn: React.CSSProperties = { padding: "12px 20px", borderRadius: 10, border: "none", background: "var(--brand)", color: "#FFFFFF", fontSize: 16, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" };
 const grid2: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 };
+const SHOT_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const SHOT_MAX = 5 * 1024 * 1024;
 
 export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
   const [ready, setReady] = useState(false);
@@ -43,6 +46,7 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
   const [strategies, setStrategies] = useState<{ id: string; name: string }[]>([]);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
 
   const [accName, setAccName] = useState("My account");
   const [accBalance, setAccBalance] = useState("0");
@@ -162,6 +166,25 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
     if (!m) return;
     if (!mistakes.includes(m)) setMistakes((cur) => [...cur, m]);
     setCustomMistake("");
+  }
+
+  function onPickFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    setMsg("");
+    const ok: File[] = [];
+    for (const f of picked) {
+      if (!SHOT_TYPES[f.type]) {
+        setMsg("Only JPG, PNG or WebP images are allowed.");
+        continue;
+      }
+      if (f.size > SHOT_MAX) {
+        setMsg("An image is too large. The maximum size is 5 MB.");
+        continue;
+      }
+      ok.push(f);
+    }
+    setFiles((cur) => [...cur, ...ok].slice(0, 5));
   }
 
   async function createAccount() {
@@ -286,174 +309,227 @@ export default function TradeForm({ mode }: { mode: "new" | "edit" }) {
       await supabase.from("trade_notes").delete().eq("trade_id", id);
     }
 
+    if (mode === "new" && files.length > 0) {
+      let failed = "";
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const path = userId + "/" + id + "/" + Date.now() + "-" + i + "." + SHOT_TYPES[f.type];
+        const up = await supabase.storage.from("screenshots").upload(path, f, { contentType: f.type, upsert: false });
+        if (up.error) {
+          failed = "Upload failed: " + up.error.message;
+          break;
+        }
+        const ins = await supabase.from("trade_screenshots").insert({ trade_id: id, user_id: userId, storage_path: path });
+        if (ins.error) {
+          await supabase.storage.from("screenshots").remove([path]);
+          failed = ins.error.message.includes("SCREENSHOT_LIMIT")
+            ? "Your trade was saved, but not all screenshots. Free allows 1 screenshot per trade and Pro allows 5."
+            : "Your trade was saved, but a screenshot could not be saved: " + ins.error.message;
+          break;
+        }
+      }
+      if (failed) {
+        window.alert(failed);
+        window.location.href = "/trades/shots?id=" + id;
+        return;
+      }
+    }
+
     window.location.href = "/trades";
   }
-    if (!ready) return <main style={{ padding: 20, color: "#667085" }}>Loading...</main>;
+    if (!ready) return <main style={{ padding: 20, color: "var(--muted)" }}>Loading...</main>;
 
   if (accounts.length === 0) {
     return (
-      <main style={{ maxWidth: 640, margin: "0 auto", padding: 16 }}>
-        <h1 style={{ fontSize: 22, color: "#182230" }}>Create your trading account first</h1>
-        <div style={card}>
-          <label style={label}>Account name</label>
-          <input style={input} value={accName} onChange={(e) => setAccName(e.target.value)} />
-          <label style={label}>Starting balance</label>
-          <input style={input} inputMode="decimal" value={accBalance} onChange={(e) => setAccBalance(e.target.value)} />
-          <div style={{ marginTop: 14 }}>
-            <button style={btn} onClick={createAccount}>Create account</button>
+      <PageShell active={mode === "new" ? "add" : "trades"}>
+        <div style={{ maxWidth: 640, margin: "0 auto" }}>
+          <h1 style={{ fontSize: 26, color: "var(--ink)", margin: "0 0 16px" }}>Create your trading account first</h1>
+          <div style={card}>
+            <label style={{ ...label, marginTop: 0 }}>Account name</label>
+            <input style={input} value={accName} onChange={(e) => setAccName(e.target.value)} />
+            <label style={label}>Starting balance</label>
+            <input style={input} inputMode="decimal" value={accBalance} onChange={(e) => setAccBalance(e.target.value)} />
+            <div style={{ marginTop: 14 }}>
+              <button style={btn} onClick={createAccount}>Create account</button>
+            </div>
           </div>
+          {msg ? <p style={{ color: "var(--loss)" }}>{msg}</p> : null}
         </div>
-        {msg ? <p style={{ color: "#DC2626" }}>{msg}</p> : null}
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: 16 }}>
-      <h1 style={{ fontSize: 22, color: "#182230" }}>{mode === "new" ? "Add trade" : "Edit trade"}</h1>
+    <PageShell active={mode === "new" ? "add" : "trades"}>
+      <div style={{ maxWidth: 640, margin: "0 auto" }}>
+        <h1 style={{ fontSize: 26, color: "var(--ink)", margin: "0 0 16px" }}>{mode === "new" ? "Add trade" : "Edit trade"}</h1>
 
-      <div style={card}>
-        {accounts.length > 1 ? (
-          <>
-            <label style={label}>Account</label>
-            <select style={input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-            </select>
-          </>
-        ) : null}
-        <label style={label}>Instrument</label>
-        <input style={input} value={instrument} onChange={(e) => setInstrument(e.target.value)} placeholder="NIFTY, EURUSD, BTCUSDT..." />
-        <div style={grid2}>
-          <div>
-            <label style={label}>Market</label>
-            <select style={input} value={market} onChange={(e) => setMarket(e.target.value)}>
-              {MARKETS.map((m) => (
-                <option key={m.value} value={m.value}>{m.label}</option>
-              ))}
-            </select>
+        <div style={card}>
+          {accounts.length > 1 ? (
+            <>
+              <label style={{ ...label, marginTop: 0 }}>Account</label>
+              <select style={input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>{a.name}</option>
+                ))}
+              </select>
+            </>
+          ) : null}
+          <label style={accounts.length > 1 ? label : { ...label, marginTop: 0 }}>Instrument</label>
+          <input style={input} value={instrument} onChange={(e) => setInstrument(e.target.value)} placeholder="NIFTY, EURUSD, BTCUSDT..." />
+          <div style={grid2}>
+            <div>
+              <label style={label}>Market</label>
+              <select style={input} value={market} onChange={(e) => setMarket(e.target.value)}>
+                {MARKETS.map((m) => (
+                  <option key={m.value} value={m.value}>{m.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={label}>Direction</label>
+              <select style={input} value={direction} onChange={(e) => setDirection(e.target.value)}>
+                <option value="long">Long (Buy)</option>
+                <option value="short">Short (Sell)</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label style={label}>Direction</label>
-            <select style={input} value={direction} onChange={(e) => setDirection(e.target.value)}>
-              <option value="long">Long (Buy)</option>
-              <option value="short">Short (Sell)</option>
-            </select>
+          <label style={label}>Date</label>
+          <input style={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+
+        <div style={card}>
+          <div style={grid2}>
+            <div>
+              <label style={{ ...label, marginTop: 0 }}>Entry price</label>
+              <input style={input} inputMode="decimal" value={entry} onChange={(e) => setEntry(e.target.value)} />
+            </div>
+            <div>
+              <label style={{ ...label, marginTop: 0 }}>Exit price</label>
+              <input style={input} inputMode="decimal" value={exit} onChange={(e) => setExit(e.target.value)} />
+            </div>
+            <div>
+              <label style={label}>Stop loss (optional)</label>
+              <input style={input} inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} />
+            </div>
+            <div>
+              <label style={label}>Take profit (optional)</label>
+              <input style={input} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+            </div>
+          </div>
+          <div style={{ marginTop: 14, padding: "10px 12px", borderRadius: 10, background: "var(--soft)", color: "var(--ink)", fontSize: 15 }}>
+            Planned R:R: <b>{formatRR(rr)}</b>
+            {stopBad ? <span style={{ color: "var(--loss)" }}> &nbsp;Stop loss is on the wrong side</span> : null}
+            {targetBad ? <span style={{ color: "var(--loss)" }}> &nbsp;Take profit is on the wrong side</span> : null}
           </div>
         </div>
-        <label style={label}>Date</label>
-        <input style={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </div>
 
-      <div style={card}>
-        <div style={grid2}>
-          <div>
-            <label style={label}>Entry price</label>
-            <input style={input} inputMode="decimal" value={entry} onChange={(e) => setEntry(e.target.value)} />
-          </div>
-          <div>
-            <label style={label}>Exit price</label>
-            <input style={input} inputMode="decimal" value={exit} onChange={(e) => setExit(e.target.value)} />
-          </div>
-          <div>
-            <label style={label}>Stop loss (optional)</label>
-            <input style={input} inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} />
-          </div>
-          <div>
-            <label style={label}>Take profit (optional)</label>
-            <input style={input} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+        <div style={card}>
+          <div style={grid2}>
+            <div>
+              <label style={{ ...label, marginTop: 0 }}>Gross P&amp;L</label>
+              <input style={input} inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} placeholder="Use a minus sign for a loss, e.g. -500" />
+            </div>
+            <div>
+              <label style={{ ...label, marginTop: 0 }}>Risk amount</label>
+              <input style={input} inputMode="decimal" value={risk} onChange={(e) => setRisk(e.target.value)} />
+            </div>
+            <div>
+              <label style={label}>Brokerage</label>
+              <input style={input} inputMode="decimal" value={brokerage} onChange={(e) => setBrokerage(e.target.value)} />
+            </div>
+            <div>
+              <label style={label}>Other fees</label>
+              <input style={input} inputMode="decimal" value={fees} onChange={(e) => setFees(e.target.value)} />
+            </div>
           </div>
         </div>
-        <div style={{ marginTop: 12, padding: "10px 12px", borderRadius: 10, background: "#F5F7FA", color: "#182230", fontSize: 15 }}>
-          Planned R:R: <b>{formatRR(rr)}</b>
-          {stopBad ? <span style={{ color: "#DC2626" }}> &nbsp;Stop loss is on the wrong side</span> : null}
-          {targetBad ? <span style={{ color: "#DC2626" }}> &nbsp;Take profit is on the wrong side</span> : null}
+
+        <div style={card}>
+          <label style={{ ...label, marginTop: 0 }}>Strategy</label>
+          <select style={input} value={strategy} onChange={(e) => setStrategy(e.target.value)}>
+            <option value="">-- None --</option>
+            {strategyOptions.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+            <option value={CUSTOM}>Custom strategy...</option>
+          </select>
+          {strategy === CUSTOM ? (
+            <input style={{ ...input, marginTop: 8 }} value={customStrategy} onChange={(e) => setCustomStrategy(e.target.value)} placeholder="Strategy name" />
+          ) : null}
+          <label style={label}>Did you follow your plan?</label>
+          <select style={input} value={followed} onChange={(e) => setFollowed(e.target.value)}>
+            <option value="">-- Not sure --</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </div>
+
+        <div style={card}>
+          <label style={{ ...label, marginTop: 0 }}>Mistakes</label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {[...PRESET_MISTAKES, ...mistakes.filter((m) => !PRESET_MISTAKES.includes(m))].map((m) => {
+              const on = mistakes.includes(m);
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => toggleMistake(m)}
+                  style={{ padding: "8px 12px", borderRadius: 999, border: "1px solid " + (on ? "var(--loss)" : "var(--line)"), background: on ? "var(--loss-tint)" : "#FFFFFF", color: on ? "var(--loss)" : "var(--ink)", fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  {m}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <input style={input} value={customMistake} onChange={(e) => setCustomMistake(e.target.value)} placeholder="Add your own mistake" />
+            <button type="button" style={{ ...btn, background: "var(--ink)" }} onClick={addCustomMistake}>Add</button>
+          </div>
+        </div>
+
+        <div style={card}>
+          <label style={{ ...label, marginTop: 0 }}>What did you do right?</label>
+          <textarea style={input} rows={2} value={didRight} onChange={(e) => setDidRight(e.target.value)} />
+          <label style={label}>What went wrong?</label>
+          <textarea style={input} rows={2} value={wentWrong} onChange={(e) => setWentWrong(e.target.value)} />
+          <label style={label}>What did you learn?</label>
+          <textarea style={input} rows={2} value={learned} onChange={(e) => setLearned(e.target.value)} />
+          <label style={label}>What will you improve next time?</label>
+          <textarea style={input} rows={2} value={improve} onChange={(e) => setImprove(e.target.value)} />
+        </div>
+
+        {mode === "new" ? (
+          <div style={card}>
+            <label style={{ ...label, marginTop: 0 }}>Screenshots (optional)</label>
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onPickFiles} />
+            <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>JPG, PNG or WebP, up to 5 MB each. Free allows 1 screenshot per trade and Pro allows 5.</p>
+            {files.length > 0 ? (
+              <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0", display: "grid", gap: 6 }}>
+                {files.map((f, i) => (
+                  <li key={f.name + i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, padding: "6px 10px", background: "var(--soft)", borderRadius: 8 }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                    <button type="button" onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} style={{ border: 0, background: "none", color: "var(--loss)", cursor: "pointer", fontWeight: 600 }}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : (
+          <div style={card}>
+            <label style={{ ...label, marginTop: 0 }}>Screenshots</label>
+            <a href={"/trades/shots?id=" + tradeId} className="btn btn-sm">Manage screenshots</a>
+          </div>
+        )}
+
+        {msg ? <p style={{ color: "var(--loss)" }}>{msg}</p> : null}
+        <div style={{ display: "flex", gap: 10, paddingBottom: 24 }}>
+          <button style={{ ...btn, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>
+            {saving ? "Saving..." : mode === "new" ? "Save trade" : "Update trade"}
+          </button>
+          <a href="/trades" style={{ ...btn, background: "#FFFFFF", color: "var(--ink)", border: "1px solid var(--line)", textDecoration: "none", display: "inline-block" }}>Cancel</a>
         </div>
       </div>
-
-      <div style={card}>
-        <div style={grid2}>
-          <div>
-            <label style={label}>Gross P&amp;L</label>
-            <input style={input} inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} placeholder="Use a minus sign for a loss, e.g. -500" />
-          </div>
-          <div>
-            <label style={label}>Risk amount</label>
-            <input style={input} inputMode="decimal" value={risk} onChange={(e) => setRisk(e.target.value)} />
-          </div>
-          <div>
-            <label style={label}>Brokerage</label>
-            <input style={input} inputMode="decimal" value={brokerage} onChange={(e) => setBrokerage(e.target.value)} />
-          </div>
-          <div>
-            <label style={label}>Other fees</label>
-            <input style={input} inputMode="decimal" value={fees} onChange={(e) => setFees(e.target.value)} />
-          </div>
-        </div>
-      </div>
-
-      <div style={card}>
-        <label style={{ ...label, marginTop: 0 }}>Strategy</label>
-        <select style={input} value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-          <option value="">-- None --</option>
-          {strategyOptions.map((n) => (
-            <option key={n} value={n}>{n}</option>
-          ))}
-          <option value={CUSTOM}>Custom strategy...</option>
-        </select>
-        {strategy === CUSTOM ? (
-          <input style={{ ...input, marginTop: 8 }} value={customStrategy} onChange={(e) => setCustomStrategy(e.target.value)} placeholder="Strategy name" />
-        ) : null}
-        <label style={label}>Did you follow your plan?</label>
-        <select style={input} value={followed} onChange={(e) => setFollowed(e.target.value)}>
-          <option value="">-- Not sure --</option>
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </select>
-      </div>
-
-      <div style={card}>
-        <label style={{ ...label, marginTop: 0 }}>Mistakes</label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {[...PRESET_MISTAKES, ...mistakes.filter((m) => !PRESET_MISTAKES.includes(m))].map((m) => {
-            const on = mistakes.includes(m);
-            return (
-              <button
-                key={m}
-                type="button"
-                onClick={() => toggleMistake(m)}
-                style={{ padding: "8px 12px", borderRadius: 999, border: "1px solid " + (on ? "#DC2626" : "#E5E7EB"), background: on ? "#FEF2F2" : "#FFFFFF", color: on ? "#DC2626" : "#182230", fontSize: 14, cursor: "pointer" }}
-              >
-                {m}
-              </button>
-            );
-          })}
-        </div>
-        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <input style={input} value={customMistake} onChange={(e) => setCustomMistake(e.target.value)} placeholder="Add your own mistake" />
-          <button type="button" style={{ ...btn, background: "#182230" }} onClick={addCustomMistake}>Add</button>
-        </div>
-      </div>
-
-      <div style={card}>
-        <label style={{ ...label, marginTop: 0 }}>What did you do right?</label>
-        <textarea style={input} rows={2} value={didRight} onChange={(e) => setDidRight(e.target.value)} />
-        <label style={label}>What went wrong?</label>
-        <textarea style={input} rows={2} value={wentWrong} onChange={(e) => setWentWrong(e.target.value)} />
-        <label style={label}>What did you learn?</label>
-        <textarea style={input} rows={2} value={learned} onChange={(e) => setLearned(e.target.value)} />
-        <label style={label}>What will you improve next time?</label>
-        <textarea style={input} rows={2} value={improve} onChange={(e) => setImprove(e.target.value)} />
-      </div>
-
-      {msg ? <p style={{ color: "#DC2626" }}>{msg}</p> : null}
-      <div style={{ display: "flex", gap: 10 }}>
-        <button style={{ ...btn, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>
-          {saving ? "Saving..." : mode === "new" ? "Save trade" : "Update trade"}
-        </button>
-        <a href="/trades" style={{ ...btn, background: "#FFFFFF", color: "#182230", border: "1px solid #E5E7EB", textDecoration: "none", display: "inline-block" }}>Cancel</a>
-      </div>
-    </main>
+    </PageShell>
   );
 }
