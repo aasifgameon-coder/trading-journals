@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import PageShell from "@/components/PageShell";
 import { computeStats, filterByRange, formatRR, plannedRR, rangeFor, round2, type RangeKey } from "@/lib/stats";
 
 type Row = {
@@ -19,12 +20,6 @@ type Row = {
   followed_plan: boolean | null;
   net_pnl: number;
 };
-
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
 
 const RANGES: { key: RangeKey; label: string }[] = [
   { key: "all", label: "All time" },
@@ -171,104 +166,93 @@ export default function ExportPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const chip = (active: boolean): React.CSSProperties => ({
-    padding: "8px 14px",
-    borderRadius: 999,
-    border: "1px solid " + (active ? GREEN : BORDER),
-    background: active ? "#E8F6EF" : "#FFFFFF",
-    color: active ? GREEN : INK,
-    fontSize: 14,
-    cursor: "pointer",
-  });
-  const btn: React.CSSProperties = { padding: "12px 18px", borderRadius: 10, border: "none", background: "#16A36A", color: "#FFFFFF", fontSize: 16, fontWeight: 600, cursor: "pointer" };
-  const btn2: React.CSSProperties = { padding: "12px 18px", borderRadius: 10, border: "1px solid " + BORDER, background: "#FFFFFF", color: INK, fontSize: 16, fontWeight: 600, cursor: "pointer" };
-  const th: React.CSSProperties = { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid " + BORDER, color: MUTED, fontWeight: 600, whiteSpace: "nowrap" };
-  const td: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid " + BORDER, whiteSpace: "nowrap" };
-
-  if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+  if (loading) return <PageShell active="export"><p className="muted">Loading...</p></PageShell>;
 
   if (!allowed) {
     return (
-      <main style={{ maxWidth: 520, margin: "10vh auto", padding: 24, textAlign: "center" }}>
-        <h1 style={{ fontSize: 24, color: INK }}>Export is a Pro feature</h1>
-        <p style={{ color: MUTED }}>Download your trades as CSV or a PDF report with Pro for ₹149 per month.</p>
-        <a href="/upgrade" style={{ display: "inline-block", padding: "12px 20px", borderRadius: 10, background: "#16A36A", color: "#FFFFFF", textDecoration: "none", fontWeight: 600 }}>Upgrade to Pro</a>
-        <div style={{ marginTop: 14 }}><a href="/dashboard" style={{ color: GREEN, fontSize: 15 }}>← Dashboard</a></div>
-      </main>
+      <PageShell active="export">
+        <div className="card rise" style={{ maxWidth: 520, margin: "6vh auto", textAlign: "center" }}>
+          <h1 style={{ marginBottom: 6 }}>Export is a Pro feature</h1>
+          <p className="muted">Download your trades as CSV or a PDF report with Pro for ₹149 per month.</p>
+          <a href="/upgrade" className="btn btn-primary" style={{ marginTop: 10 }}>Upgrade to Pro</a>
+        </div>
+      </PageShell>
     );
   }
 
   return (
-    <main style={{ maxWidth: 900, margin: "0 auto", padding: 16 }}>
-      <style>{"@media print { .noprint { display: none !important; } body { background: #FFFFFF !important; } }"}</style>
+    <PageShell active="export">
+      <style>{"@media print { .side, .top, .tabbar, .fab, .noprint { display: none !important; } body, .main { background: #FFFFFF !important; } .main { margin: 0 !important; padding: 0 !important; } .card { box-shadow: none !important; } }"}</style>
 
       <div className="noprint">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <h1 style={{ fontSize: 24, color: INK, margin: 0 }}>Export</h1>
-          <a href="/dashboard" style={{ color: GREEN, fontSize: 15 }}>← Dashboard</a>
+        <div className="page-head rise">
+          <div>
+            <h1>Export</h1>
+            <p>Download your trades as CSV or save a PDF report.</p>
+          </div>
+          <div className="seg" role="group" aria-label="Date range">
+            {RANGES.map((r) => (
+              <button key={r.key} type="button" className={r.key === range ? "on" : ""} aria-pressed={r.key === range} onClick={() => setRange(r.key)}>
+                {r.label}
+              </button>
+            ))}
+          </div>
         </div>
-        {error ? <p style={{ color: RED }}>{error}</p> : null}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-          {RANGES.map((r) => (
-            <button key={r.key} type="button" style={chip(range === r.key)} onClick={() => setRange(r.key)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
-        <p style={{ color: MUTED, fontSize: 14 }}>{shown.length} trade(s) in this period.</p>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 20 }}>
-          <button type="button" style={{ ...btn, opacity: shown.length === 0 ? 0.5 : 1 }} disabled={shown.length === 0} onClick={downloadCsv}>
+        {error ? <p className="neg">{error}</p> : null}
+        <p className="muted" style={{ fontSize: 14 }}>{shown.length} trade(s) in this period.</p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+          <button type="button" className="btn btn-primary" disabled={shown.length === 0} style={{ opacity: shown.length === 0 ? 0.5 : 1 }} onClick={downloadCsv}>
             Download CSV
           </button>
-          <button type="button" style={{ ...btn2, opacity: shown.length === 0 ? 0.5 : 1 }} disabled={shown.length === 0} onClick={() => window.print()}>
+          <button type="button" className="btn" disabled={shown.length === 0} style={{ opacity: shown.length === 0 ? 0.5 : 1 }} onClick={() => window.print()}>
             Save as PDF
           </button>
         </div>
-        <p style={{ color: MUTED, fontSize: 13 }}>
-          For PDF, the print window opens. Choose "Save as PDF" as the printer, then save.
+        <p className="muted" style={{ fontSize: 13, marginBottom: 16 }}>
+          For PDF, the print window opens. Choose &quot;Save as PDF&quot; as the printer, then save.
         </p>
       </div>
 
-      <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 16 }}>
-        <h2 style={{ fontSize: 20, color: INK, margin: 0 }}>Trading Journals report</h2>
-        <div style={{ color: MUTED, fontSize: 14, marginTop: 4 }}>{periodLabel()}</div>
+      <div className="card rise">
+        <h2 style={{ marginBottom: 2 }}>Trading Journals report</h2>
+        <div className="muted" style={{ fontSize: 14 }}>{periodLabel()}</div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginTop: 14 }}>
-          <div><div style={{ color: MUTED, fontSize: 12 }}>Trades</div><b style={{ color: INK }}>{stats.total}</b></div>
-          <div><div style={{ color: MUTED, fontSize: 12 }}>Net P&amp;L</div><b style={{ color: stats.netPnl < 0 ? RED : GREEN }}>{money(stats.netPnl)}</b></div>
-          <div><div style={{ color: MUTED, fontSize: 12 }}>Win rate</div><b style={{ color: INK }}>{stats.winRate === null ? "-" : round2(stats.winRate) + "%"}</b></div>
-          <div><div style={{ color: MUTED, fontSize: 12 }}>Profit factor</div><b style={{ color: INK }}>{stats.profitFactor === null ? "-" : round2(stats.profitFactor)}</b></div>
-          <div><div style={{ color: MUTED, fontSize: 12 }}>Avg planned R:R</div><b style={{ color: INK }}>{formatRR(stats.avgPlannedRR)}</b></div>
-          <div><div style={{ color: MUTED, fontSize: 12 }}>Max drawdown</div><b style={{ color: INK }}>{money(stats.maxDrawdown)}</b></div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 14 }}>
+          <div><div className="muted" style={{ fontSize: 12 }}>Trades</div><b className="num">{stats.total}</b></div>
+          <div><div className="muted" style={{ fontSize: 12 }}>Net P&amp;L</div><b className={"num " + (stats.netPnl < 0 ? "neg" : "pos")}>{money(stats.netPnl)}</b></div>
+          <div><div className="muted" style={{ fontSize: 12 }}>Win rate</div><b className="num">{stats.winRate === null ? "-" : round2(stats.winRate) + "%"}</b></div>
+          <div><div className="muted" style={{ fontSize: 12 }}>Profit factor</div><b className="num">{stats.profitFactor === null ? "-" : round2(stats.profitFactor)}</b></div>
+          <div><div className="muted" style={{ fontSize: 12 }}>Avg planned R:R</div><b className="num">{formatRR(stats.avgPlannedRR)}</b></div>
+          <div><div className="muted" style={{ fontSize: 12 }}>Max drawdown</div><b className="num">{money(stats.maxDrawdown)}</b></div>
         </div>
 
         <div style={{ overflowX: "auto", marginTop: 16 }}>
-          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
+          <table className="t" style={{ minWidth: 520 }}>
             <thead>
               <tr>
-                <th style={th}>Date</th>
-                <th style={th}>Instrument</th>
-                <th style={th}>Side</th>
-                <th style={th}>Strategy</th>
-                <th style={th}>Planned R:R</th>
-                <th style={th}>Net P&amp;L</th>
+                <th>Date</th>
+                <th>Instrument</th>
+                <th>Side</th>
+                <th>Strategy</th>
+                <th>Planned R:R</th>
+                <th className="r">Net P&amp;L</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r, i) => (
                 <tr key={i}>
-                  <td style={td}>{r.trade_date}</td>
-                  <td style={td}>{r.instrument}</td>
-                  <td style={td}>{r.direction}</td>
-                  <td style={td}>{r.strategy || "-"}</td>
-                  <td style={td}>{formatRR(plannedRR(r.direction, r.entry_price, r.stop_loss, r.take_profit))}</td>
-                  <td style={{ ...td, color: r.net_pnl < 0 ? RED : GREEN }}>{money(r.net_pnl)}</td>
+                  <td>{r.trade_date}</td>
+                  <td style={{ fontWeight: 600 }}>{r.instrument}</td>
+                  <td>{r.direction}</td>
+                  <td>{r.strategy || "-"}</td>
+                  <td className="num">{formatRR(plannedRR(r.direction, r.entry_price, r.stop_loss, r.take_profit))}</td>
+                  <td className={"r num " + (r.net_pnl < 0 ? "neg" : "pos")} style={{ fontWeight: 700 }}>{money(r.net_pnl)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
-    </main>
+    </PageShell>
   );
 }
