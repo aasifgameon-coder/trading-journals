@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import PageShell from "@/components/PageShell";
 
 type Overview = {
   total_users: number;
@@ -19,16 +20,6 @@ type Code = { id: string; payment_id: string; code_hint: string; status: string 
 type UserRow = { id: string; email: string; role: string; status: string; created_at: string; plan: string; expires_at: string | null };
 type Log = { id: number; action: string; target_type: string | null; target_id: string | null; detail: unknown; created_at: string };
 
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
-
-const card: React.CSSProperties = { background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 16, marginBottom: 14 };
-const smallBtn: React.CSSProperties = { padding: "7px 12px", borderRadius: 8, border: "1px solid " + BORDER, background: "#FFFFFF", color: INK, fontSize: 13, cursor: "pointer" };
-const input: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", border: "1px solid " + BORDER, borderRadius: 10, fontSize: 15, background: "#FFFFFF", color: INK };
-
 function money(n: number): string {
   return "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
@@ -37,13 +28,19 @@ function when(s: string): string {
   return new Date(s).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function Stat(props: { label: string; value: string; color?: string }) {
+function Stat(props: { label: string; value: string; cls?: string }) {
   return (
-    <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 14 }}>
-      <div style={{ fontSize: 13, color: MUTED }}>{props.label}</div>
-      <div style={{ fontSize: 20, fontWeight: 700, color: props.color ?? INK, marginTop: 4 }}>{props.value}</div>
+    <div className="card kpi" style={{ padding: 14 }}>
+      <div className="lab">{props.label}</div>
+      <div className={"val num " + (props.cls ?? "")} style={{ fontSize: 22, marginTop: 4 }}>{props.value}</div>
     </div>
   );
+}
+
+function chip(status: string): { text: string; color: string; bg: string } {
+  if (status === "approved") return { text: "APPROVED", color: "var(--brand-ink)", bg: "var(--brand-tint)" };
+  if (status === "rejected") return { text: "REJECTED", color: "var(--loss)", bg: "var(--loss-tint)" };
+  return { text: "PENDING", color: "#B54708", bg: "#FFF4DB" };
 }
 
 export default function AdminPage() {
@@ -59,8 +56,6 @@ export default function AdminPage() {
   const [rejectId, setRejectId] = useState("");
   const [rejectNote, setRejectNote] = useState("");
   const [proofUrl, setProofUrl] = useState("");
-  const [revealed, setRevealed] = useState<{ code: string; email: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -166,7 +161,7 @@ export default function AdminPage() {
     await Promise.all([loadOverview(), loadPays(), loadUsers(search), loadLogs()]);
   }
 
-    async function approve(p: Pay) {
+  async function approve(p: Pay) {
     if (!window.confirm("Approve the payment of " + money(p.amount) + " from " + p.email + " (UTR " + p.utr + ")? Pro will switch on for this user immediately for 30 days. Check that the money has reached your UPI account first.")) return;
     setBusyId(p.id);
     setMsg("");
@@ -175,7 +170,7 @@ export default function AdminPage() {
     if (res.error) return setMsg("Could not approve: " + res.error.message);
     setMsg("Done: Pro is now active for " + p.email + " until " + new Date(String(res.data)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) + ".");
     await refreshAll();
-    }
+  }
 
   async function reject(p: Pay) {
     const note = rejectNote.trim();
@@ -217,149 +212,106 @@ export default function AdminPage() {
     if (res.error) return setMsg("Could not change the account: " + res.error.message);
     await refreshAll();
   }
-
-  async function copyCode() {
-    if (!revealed) return;
-    try {
-      await navigator.clipboard.writeText(revealed.code);
-      setCopied(true);
-    } catch {
-      setMsg("Could not copy automatically. Select the code and copy it manually.");
-    }
-  }
-    if (state === "loading") return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+    if (state === "loading") return <PageShell active="admin"><p className="muted">Loading...</p></PageShell>;
   if (state === "denied")
     return (
-      <main style={{ maxWidth: 440, margin: "10vh auto", padding: 20 }}>
-        <h1 style={{ color: INK }}>Access denied</h1>
-        <p style={{ color: MUTED }}>This page is only for the admin.</p>
-        <a href="/dashboard" style={{ color: GREEN }}>← Dashboard</a>
-      </main>
+      <PageShell active="dashboard">
+        <div className="card" style={{ maxWidth: 440, margin: "8vh auto", textAlign: "center", padding: 28 }}>
+          <h1 style={{ margin: "0 0 6px", fontSize: 24 }}>Access denied</h1>
+          <p className="muted">This page is only for the admin.</p>
+          <a href="/dashboard" className="btn">Back to dashboard</a>
+        </div>
+      </PageShell>
     );
 
   const shown = filter === "all" ? pays : pays.filter((p) => p.status === filter);
-  const tabBtn = (key: "payments" | "users" | "audit", text: string) => (
-    <button
-      key={key}
-      onClick={() => setTab(key)}
-      style={{ padding: "8px 16px", borderRadius: 999, border: "1px solid " + (tab === key ? INK : BORDER), background: tab === key ? INK : "#FFFFFF", color: tab === key ? "#FFFFFF" : INK, fontSize: 14, cursor: "pointer" }}
-    >
-      {text}
-    </button>
-  );
 
   return (
-    <main style={{ maxWidth: 1000, margin: "0 auto", padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ fontSize: 24, color: INK, margin: 0 }}>Admin</h1>
-        <a href="/dashboard" style={{ color: GREEN, fontSize: 15 }}>← Dashboard</a>
+    <PageShell active="admin">
+      <div className="page-head rise">
+        <div>
+          <h1>Admin</h1>
+          <p>Check each payment against your bank or UPI app before approving.</p>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={refreshAll}>Refresh</button>
       </div>
 
-      {revealed ? (
-        <div style={{ ...card, marginTop: 14, borderColor: GREEN, background: "#F3FBF7" }}>
-          <div style={{ fontWeight: 700, color: GREEN }}>Payment approved. Redeem code for {revealed.email}</div>
-          <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: 1, color: INK, margin: "10px 0" }}>{revealed.code}</div>
-          <div style={{ color: RED, fontSize: 14, marginBottom: 10 }}>This code is shown only once. Copy it and send it to the user now. It cannot be shown again.</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button style={smallBtn} onClick={copyCode}>{copied ? "Copied" : "Copy code"}</button>
-            <a
-              style={{ ...smallBtn, textDecoration: "none" }}
-              href={"mailto:" + revealed.email + "?subject=" + encodeURIComponent("Your Trading Journals Pro code") + "&body=" + encodeURIComponent("Your payment is confirmed. Your redeem code is " + revealed.code + "\n\nGo to the Redeem page in the app and enter it to activate Pro for 30 days.")}
-            >
-              Email it to the user
-            </a>
-            <button
-              style={smallBtn}
-              onClick={() => {
-                if (copied || window.confirm("Have you saved or sent the code? It will disappear.")) setRevealed(null);
-              }}
-            >
-              Done, hide it
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-            {msg ? <p style={{ color: msg.startsWith("Done:") ? GREEN : RED, fontSize: 14 }}>{msg}</p> : null}
+      {msg ? <p className={msg.startsWith("Done:") ? "pos" : "neg"} style={{ fontSize: 14 }}>{msg}</p> : null}
 
       {overview ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, margin: "14px 0" }}>
+        <div className="grid rise" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 14 }}>
           <Stat label="Total users" value={String(overview.total_users)} />
-          <Stat label="Pro users" value={String(overview.pro_users)} color={GREEN} />
+          <Stat label="Pro users" value={String(overview.pro_users)} cls="pos" />
           <Stat label="Free users" value={String(overview.free_users)} />
           <Stat label="Expired Pro" value={String(overview.expired_subs)} />
-          <Stat label="Pending payments" value={String(overview.pending)} color={overview.pending > 0 ? "#B54708" : INK} />
+          <Stat label="Pending payments" value={String(overview.pending)} cls={overview.pending > 0 ? "neg" : ""} />
           <Stat label="Approved" value={String(overview.approved)} />
           <Stat label="Rejected" value={String(overview.rejected)} />
-          <Stat label="Revenue this month" value={money(overview.monthly_revenue)} color={GREEN} />
-          <Stat label="Total revenue" value={money(overview.total_revenue)} color={GREEN} />
+          <Stat label="Revenue this month" value={money(overview.monthly_revenue)} cls="pos" />
+          <Stat label="Total revenue" value={money(overview.total_revenue)} cls="pos" />
         </div>
       ) : null}
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
-        {tabBtn("payments", "Payments")}
-        {tabBtn("users", "Users")}
-        {tabBtn("audit", "Audit log")}
-        <button style={{ ...smallBtn, marginLeft: "auto" }} onClick={refreshAll}>Refresh</button>
+      <div className="seg" role="tablist" style={{ marginBottom: 14 }}>
+        <button type="button" className={tab === "payments" ? "on" : ""} onClick={() => setTab("payments")}>Payments</button>
+        <button type="button" className={tab === "users" ? "on" : ""} onClick={() => setTab("users")}>Users</button>
+        <button type="button" className={tab === "audit" ? "on" : ""} onClick={() => setTab("audit")}>Audit log</button>
       </div>
 
       {tab === "payments" ? (
         <>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          <div className="seg" style={{ marginBottom: 12 }}>
             {(["pending", "approved", "rejected", "all"] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid " + (filter === f ? GREEN : BORDER), background: filter === f ? "#E8F6EF" : "#FFFFFF", color: filter === f ? GREEN : INK, fontSize: 13, cursor: "pointer" }}
-              >
+              <button key={f} type="button" className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
                 {f === "pending" ? "Pending" : f === "approved" ? "Approved" : f === "rejected" ? "Rejected" : "All"}
               </button>
             ))}
           </div>
 
-          {shown.length === 0 ? <div style={{ ...card, color: MUTED }}>No payments in this list.</div> : null}
+          {shown.length === 0 ? <div className="card muted">No payments in this list.</div> : null}
 
           {shown.map((p) => {
             const code = codes[p.id];
+            const c = chip(p.status);
             return (
-              <div key={p.id} style={card}>
+              <div key={p.id} className="card rise" style={{ marginBottom: 12 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <div>
-                    <div style={{ fontWeight: 700, color: INK }}>{p.email}</div>
-                    <div style={{ color: INK, fontSize: 14, marginTop: 2 }}>
-                      UTR <b>{p.utr}</b> · <b>{money(p.amount)}</b> · paid on {p.payment_date}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{p.email}</div>
+                    <div style={{ fontSize: 14, marginTop: 2 }}>
+                      UTR <b className="num">{p.utr}</b> · <b>{money(p.amount)}</b> · paid on {p.payment_date}
                     </div>
-                    <div style={{ color: MUTED, fontSize: 13 }}>Submitted {when(p.created_at)}</div>
+                    <div className="muted" style={{ fontSize: 13 }}>Submitted {when(p.created_at)}</div>
                   </div>
-                  <div style={{ fontSize: 13, color: p.status === "approved" ? GREEN : p.status === "rejected" ? RED : "#B54708", fontWeight: 600 }}>{p.status.toUpperCase()}</div>
+                  <span style={{ alignSelf: "flex-start", fontSize: 12, fontWeight: 700, color: c.color, background: c.bg, borderRadius: 999, padding: "3px 10px" }}>{c.text}</span>
                 </div>
 
-                {p.admin_note ? <div style={{ color: MUTED, fontSize: 13, marginTop: 6 }}>Note: {p.admin_note}</div> : null}
+                {p.admin_note ? <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Note: {p.admin_note}</div> : null}
                 {code ? (
-                  <div style={{ color: MUTED, fontSize: 13, marginTop: 6 }}>
+                  <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
                     Code ending <b>{code.code_hint}</b> · {code.status}
                     {code.status === "unused" ? (
-                      <button style={{ ...smallBtn, marginLeft: 8, color: RED }} disabled={busyId === code.id} onClick={() => revoke(code)}>Cancel code</button>
+                      <button type="button" className="btn btn-sm" style={{ marginLeft: 8, color: "var(--loss)" }} disabled={busyId === code.id} onClick={() => revoke(code)}>Cancel code</button>
                     ) : null}
                   </div>
                 ) : null}
 
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                  {p.proof_path ? <button style={smallBtn} onClick={() => viewProof(p.proof_path as string)}>View proof</button> : <span style={{ color: MUTED, fontSize: 13 }}>No proof uploaded</span>}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12, alignItems: "center" }}>
+                  {p.proof_path ? <button type="button" className="btn btn-sm" onClick={() => viewProof(p.proof_path as string)}>View proof</button> : <span className="neg" style={{ fontSize: 13 }}>No proof uploaded</span>}
                   {p.status === "pending" ? (
                     <>
-                      <button style={{ ...smallBtn, background: GREEN, color: "#FFFFFF", border: "1px solid " + GREEN }} disabled={busyId === p.id} onClick={() => approve(p)}>
+                      <button type="button" className="btn btn-sm btn-primary" disabled={busyId === p.id} onClick={() => approve(p)}>
                         {busyId === p.id ? "Working..." : "Approve"}
                       </button>
-                      <button style={{ ...smallBtn, color: RED }} disabled={busyId === p.id} onClick={() => { setRejectId(rejectId === p.id ? "" : p.id); setRejectNote(""); }}>Reject</button>
+                      <button type="button" className="btn btn-sm" style={{ color: "var(--loss)" }} disabled={busyId === p.id} onClick={() => { setRejectId(rejectId === p.id ? "" : p.id); setRejectNote(""); }}>Reject</button>
                     </>
                   ) : null}
                 </div>
 
                 {rejectId === p.id ? (
-                  <div style={{ marginTop: 10 }}>
-                    <input style={input} value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} placeholder="Reason shown to the user, e.g. Payment not received" />
-                    <button style={{ ...smallBtn, marginTop: 8, background: RED, color: "#FFFFFF", border: "1px solid " + RED }} disabled={busyId === p.id} onClick={() => reject(p)}>Confirm reject</button>
+                  <div className="pop" style={{ marginTop: 10 }}>
+                    <input className="f" value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} placeholder="Reason shown to the user, e.g. Payment not received" />
+                    <button type="button" className="btn btn-sm" style={{ marginTop: 8, background: "var(--loss)", borderColor: "var(--loss)", color: "#FFFFFF" }} disabled={busyId === p.id} onClick={() => reject(p)}>Confirm reject</button>
                   </div>
                 ) : null}
               </div>
@@ -371,28 +323,28 @@ export default function AdminPage() {
       {tab === "users" ? (
         <>
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-            <input style={input} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by email" />
-            <button style={smallBtn} onClick={() => loadUsers(search)}>Search</button>
+            <input className="f" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by email" />
+            <button type="button" className="btn" onClick={() => loadUsers(search)}>Search</button>
           </div>
-          {users.length === 0 ? <div style={{ ...card, color: MUTED }}>No users found.</div> : null}
+          {users.length === 0 ? <div className="card muted">No users found.</div> : null}
           {users.map((u) => (
-            <div key={u.id} style={card}>
+            <div key={u.id} className="card" style={{ marginBottom: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <div>
-                  <div style={{ fontWeight: 700, color: INK }}>{u.email}</div>
-                  <div style={{ color: MUTED, fontSize: 13 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{u.email}</div>
+                  <div className="muted" style={{ fontSize: 13 }}>
                     Joined {when(u.created_at)} · Plan: <b>{u.plan}</b>
                     {u.plan === "pro" && u.expires_at ? " until " + new Date(u.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : ""}
                     {u.role === "admin" ? " · admin" : ""}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: u.status === "active" ? GREEN : RED }}>{u.status.toUpperCase()}</span>
+                  <span className={u.status === "active" ? "pos" : "neg"} style={{ fontSize: 13, fontWeight: 700 }}>{u.status.toUpperCase()}</span>
                   {u.role !== "admin" ? (
                     u.status === "active" ? (
-                      <button style={{ ...smallBtn, color: RED }} disabled={busyId === u.id} onClick={() => setStatus(u, "suspended")}>Suspend</button>
+                      <button type="button" className="btn btn-sm" style={{ color: "var(--loss)" }} disabled={busyId === u.id} onClick={() => setStatus(u, "suspended")}>Suspend</button>
                     ) : (
-                      <button style={smallBtn} disabled={busyId === u.id} onClick={() => setStatus(u, "active")}>Re-activate</button>
+                      <button type="button" className="btn btn-sm" disabled={busyId === u.id} onClick={() => setStatus(u, "active")}>Re-activate</button>
                     )
                   ) : null}
                 </div>
@@ -403,15 +355,15 @@ export default function AdminPage() {
       ) : null}
 
       {tab === "audit" ? (
-        <div style={card}>
-          {logs.length === 0 ? <div style={{ color: MUTED }}>No admin actions yet.</div> : null}
+        <div className="card">
+          {logs.length === 0 ? <div className="muted">No admin actions yet.</div> : null}
           {logs.map((l) => (
-            <div key={l.id} style={{ borderTop: "1px solid " + BORDER, padding: "8px 0", fontSize: 13 }}>
-              <div style={{ color: INK }}>
+            <div key={l.id} style={{ borderTop: "1px solid var(--line)", padding: "8px 0", fontSize: 13 }}>
+              <div>
                 <b>{l.action}</b> {l.target_type ? "· " + l.target_type : ""}
               </div>
-              <div style={{ color: MUTED }}>{when(l.created_at)}</div>
-              {l.detail ? <div style={{ color: MUTED, wordBreak: "break-all" }}>{JSON.stringify(l.detail)}</div> : null}
+              <div className="muted">{when(l.created_at)}</div>
+              {l.detail ? <div className="muted" style={{ wordBreak: "break-all" }}>{JSON.stringify(l.detail)}</div> : null}
             </div>
           ))}
         </div>
@@ -420,12 +372,12 @@ export default function AdminPage() {
       {proofUrl ? (
         <div
           onClick={() => setProofUrl("")}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 50 }}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 100 }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={proofUrl} alt="Payment proof" style={{ maxWidth: "100%", maxHeight: "100%", borderRadius: 8, background: "#FFFFFF" }} />
         </div>
       ) : null}
-    </main>
+    </PageShell>
   );
 }
