@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { plannedRR, formatRR, round2 } from "@/lib/stats";
+import PageShell from "@/components/PageShell";
+import Icon from "@/components/Icon";
 
 type Row = {
   id: string;
@@ -13,16 +15,16 @@ type Row = {
   rr: number | null;
 };
 
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
-
 function money(n: number, sign = false): string {
   const abs = Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
   if (n < 0) return "-₹" + abs;
   return (sign && n > 0 ? "+" : "") + "₹" + abs;
+}
+
+function dayName(d: string): string {
+  const p = d.split("-");
+  const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  return names[new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()];
 }
 
 function numOrNull(v: unknown): number | null {
@@ -30,8 +32,6 @@ function numOrNull(v: unknown): number | null {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
-
-const linkBtn: React.CSSProperties = { padding: "6px 10px", borderRadius: 8, border: "1px solid " + BORDER, background: "#FFFFFF", color: INK, fontSize: 13, textDecoration: "none", cursor: "pointer" };
 
 export default function TradesPage() {
   const [loading, setLoading] = useState(true);
@@ -110,62 +110,66 @@ export default function TradesPage() {
     setRows((cur) => cur.filter((r) => r.id !== row.id));
   }
 
-  if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+  if (loading) return <PageShell active="trades"><p className="muted">Loading...</p></PageShell>;
 
   return (
-    <main style={{ maxWidth: 900, margin: "0 auto", padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ fontSize: 24, color: INK, margin: 0 }}>All trades</h1>
-        <div style={{ display: "flex", gap: 8 }}>
-          <a href="/dashboard" style={linkBtn}>Dashboard</a>
-          <a href="/trades/new" style={{ ...linkBtn, background: GREEN, color: "#FFFFFF", border: "1px solid " + GREEN }}>Add trade</a>
+    <PageShell active="trades">
+      <div className="page-head rise">
+        <div>
+          <h1>All trades</h1>
+          <p>
+            {rows.length} trades · Total net P&amp;L:{" "}
+            <b className={"num " + (total > 0 ? "pos" : total < 0 ? "neg" : "")}>{money(total, true)}</b>
+          </p>
         </div>
+        <a href="/trades/new" className="btn btn-primary"><Icon name="plus" size={18} />Add trade</a>
       </div>
 
-      {error ? <p style={{ color: RED }}>{error}</p> : null}
-
-      <p style={{ color: MUTED, fontSize: 14 }}>
-        {rows.length} trades · Total net P&amp;L: <b style={{ color: total > 0 ? GREEN : total < 0 ? RED : INK }}>{money(total, true)}</b>
-      </p>
+      {error ? <p className="neg">{error}</p> : null}
 
       {rows.length === 0 ? (
-        <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 20, color: MUTED }}>
-          No trades yet. <a href="/trades/new" style={{ color: GREEN }}>Add your first trade</a>.
+        <div className="card rise" style={{ textAlign: "center", padding: 32 }}>
+          <p className="muted" style={{ margin: "0 0 14px" }}>No trades yet.</p>
+          <a href="/trades/new" className="btn btn-primary"><Icon name="plus" size={18} />Add your first trade</a>
         </div>
       ) : (
-        <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 8, overflowX: "auto" }}>
-          <table style={{ width: "100%", minWidth: 620, borderCollapse: "collapse", fontSize: 14 }}>
-            <thead>
-              <tr style={{ textAlign: "left", color: MUTED }}>
-                <th style={{ padding: 8, fontWeight: 500 }}>Date</th>
-                <th style={{ padding: 8, fontWeight: 500 }}>Instrument</th>
-                <th style={{ padding: 8, fontWeight: 500 }}>Side</th>
-                <th style={{ padding: 8, fontWeight: 500 }}>Planned R:R</th>
-                <th style={{ padding: 8, fontWeight: 500, textAlign: "right" }}>Net P&amp;L</th>
-                <th style={{ padding: 8 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} style={{ borderTop: "1px solid " + BORDER, color: INK }}>
-                  <td style={{ padding: 8, color: MUTED }}>{r.trade_date}</td>
-                  <td style={{ padding: 8, fontWeight: 600 }}>{r.instrument}</td>
-                  <td style={{ padding: 8 }}>{r.direction === "short" ? "Short" : "Long"}</td>
-                  <td style={{ padding: 8 }}>{formatRR(r.rr)}</td>
-                  <td style={{ padding: 8, textAlign: "right", fontWeight: 600, color: r.net_pnl > 0 ? GREEN : r.net_pnl < 0 ? RED : INK }}>{money(r.net_pnl, true)}</td>
-                  <td style={{ padding: 8, whiteSpace: "nowrap", textAlign: "right" }}>
-                    <a href={"/trades/edit?id=" + r.id} style={linkBtn}>Edit</a>{" "}
-                    <a href={"/trades/shots?id=" + r.id} style={linkBtn}>Screenshots</a>{" "}
-                    <button type="button" style={{ ...linkBtn, color: RED }} disabled={busyId === r.id} onClick={() => remove(r)}>
-                      {busyId === r.id ? "Deleting..." : "Delete"}
-                    </button>
-                  </td>
+        <div className="card rise" style={{ padding: 8 }}>
+          <div style={{ overflowX: "auto" }}>
+            <table className="t" style={{ minWidth: 640 }}>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Day</th>
+                  <th>Instrument</th>
+                  <th>Side</th>
+                  <th>Planned R:R</th>
+                  <th className="r">Net P&amp;L</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="muted">{r.trade_date}</td>
+                    <td>{dayName(r.trade_date)}</td>
+                    <td style={{ fontWeight: 700 }}>{r.instrument}</td>
+                    <td><span className={"tag " + (r.direction === "short" ? "short" : "long")}>{r.direction === "short" ? "Short" : "Long"}</span></td>
+                    <td className="num">{formatRR(r.rr)}</td>
+                    <td className={"r num " + (r.net_pnl > 0 ? "pos" : r.net_pnl < 0 ? "neg" : "")} style={{ fontWeight: 700 }}>{money(r.net_pnl, true)}</td>
+                    <td className="r" style={{ whiteSpace: "nowrap" }}>
+                      <a href={"/trades/edit?id=" + r.id} className="btn btn-sm">Edit</a>{" "}
+                      <a href={"/trades/shots?id=" + r.id} className="btn btn-sm">Screenshots</a>{" "}
+                      <button type="button" className="btn btn-sm" style={{ color: "var(--loss)" }} disabled={busyId === r.id} onClick={() => remove(r)}>
+                        {busyId === r.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
-    </main>
+    </PageShell>
   );
 }
