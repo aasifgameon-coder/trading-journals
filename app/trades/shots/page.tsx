@@ -2,14 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import PageShell from "@/components/PageShell";
 
 type Shot = { id: string; storage_path: string; url: string };
 
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -122,51 +118,48 @@ export default function ShotsPage() {
     setBusy(false);
   }
 
-  if (loading) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+  if (loading) return <PageShell active="trades"><p className="muted">Loading...</p></PageShell>;
 
   return (
-    <main style={{ maxWidth: 700, margin: "0 auto", padding: 16 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h1 style={{ fontSize: 22, color: INK, margin: 0 }}>Screenshots</h1>
-        <a href="/trades" style={{ color: GREEN, fontSize: 15 }}>← All trades</a>
+    <PageShell active="trades">
+      <div className="page-head rise">
+        <div>
+          <h1>Screenshots</h1>
+          {title ? <p>{title}</p> : null}
+        </div>
+        <a href="/trades" className="btn btn-sm">← All trades</a>
       </div>
-      {title ? <p style={{ color: MUTED, marginTop: 6 }}>{title}</p> : null}
 
       {tradeId ? (
-        <div style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 16, margin: "14px 0" }}>
-          <label style={{ display: "block", fontSize: 13, color: MUTED, marginBottom: 8 }}>Upload a screenshot (JPG, PNG or WebP, up to 5 MB)</label>
+        <div className="card rise" style={{ marginBottom: 14 }}>
+          <label className="fl">Upload a screenshot (JPG, PNG or WebP, up to 5 MB)</label>
           <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={onPick} />
         </div>
       ) : null}
 
-      {msg ? <p style={{ color: isError ? RED : GREEN, fontSize: 14 }}>{msg}</p> : null}
+      {msg ? <p className={isError ? "neg" : "pos"} style={{ fontSize: 14 }}>{msg}</p> : null}
 
       {shots.length === 0 ? (
-        <p style={{ color: MUTED }}>No screenshots yet.</p>
+        <p className="muted">No screenshots yet.</p>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 14 }}>
           {shots.map((s) => (
-            <div key={s.id} style={{ background: "#FFFFFF", border: "1px solid " + BORDER, borderRadius: 14, padding: 10 }}>
+            <div key={s.id} className="card rise" style={{ padding: 10 }}>
               {s.url ? (
                 <a href={s.url} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.url} alt="Trade screenshot" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                  <img src={s.url} alt="Trade screenshot" style={{ width: "100%", borderRadius: 10, display: "block" }} />
                 </a>
               ) : (
-                <div style={{ color: MUTED, fontSize: 13 }}>Preview not available.</div>
+                <div className="muted" style={{ fontSize: 13 }}>Preview not available.</div>
               )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => remove(s)}
-                style={{ marginTop: 8, padding: "6px 10px", borderRadius: 8, border: "1px solid " + BORDER, background: "#FFFFFF", color: RED, fontSize: 13, cursor: "pointer" }}
-              >
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => remove(s)} style={{ marginTop: 8, color: "var(--loss)" }}>
                 Delete
               </button>
             </div>
           ))}
         </div>
       )}
-    </main>
+    </PageShell>
   );
 }
