@@ -2,12 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
-
-const GREEN = "#0B7A4B";
-const RED = "#DC2626";
-const INK = "#182230";
-const MUTED = "#667085";
-const BORDER = "#E5E7EB";
+import PageShell from "@/components/PageShell";
 
 const ERRORS: Record<string, string> = {
   NOT_SIGNED_IN: "Please log in first.",
@@ -63,38 +58,38 @@ export default function RedeemPage() {
     setMsg("Pro is active until " + new Date(res.expires_at ?? "").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) + ".");
   }
 
-  if (!ready) return <main style={{ padding: 20, color: MUTED }}>Loading...</main>;
+  if (!ready) return <PageShell active="plan"><p className="muted">Loading...</p></PageShell>;
 
   return (
-    <main style={{ maxWidth: 440, margin: "8vh auto", padding: 20 }}>
-      <h1 style={{ fontSize: 24, color: INK, marginBottom: 4 }}>Redeem code</h1>
-      <p style={{ color: MUTED, marginTop: 0 }}>Enter the code you received after your payment was approved.</p>
+    <PageShell active="plan">
+      <div className="card rise" style={{ maxWidth: 460, margin: "4vh auto" }}>
+        <h1 style={{ marginBottom: 2 }}>Redeem code</h1>
+        <p className="muted" style={{ marginTop: 0 }}>Enter the code you received after your payment was approved.</p>
 
-      <input
-        value={code}
-        onChange={(e) => setCode(e.target.value.toUpperCase())}
-        placeholder="TJ-XXXX-XXXX-XXXX"
-        disabled={done}
-        style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", border: "1px solid " + BORDER, borderRadius: 10, fontSize: 18, letterSpacing: 1, color: INK, background: "#FFFFFF" }}
-      />
+        <input
+          className="f"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onKeyDown={(e) => { if (e.key === "Enter" && !done) submit(); }}
+          placeholder="TJ-XXXX-XXXX-XXXX"
+          disabled={done}
+          style={{ fontSize: 18, letterSpacing: 1 }}
+        />
 
-      {msg ? <p style={{ color: isError ? RED : GREEN, fontSize: 15 }}>{msg}</p> : null}
+        {msg ? <p className={isError ? "neg" : "pos"} style={{ fontSize: 15 }}>{msg}</p> : null}
 
-      {done ? (
-        <a href="/dashboard" style={{ display: "inline-block", marginTop: 8, padding: "12px 18px", borderRadius: 10, background: "#16A36A", color: "#FFFFFF", textDecoration: "none", fontWeight: 600 }}>Go to dashboard</a>
-      ) : (
-        <button
-          onClick={submit}
-          disabled={busy}
-          style={{ marginTop: 12, width: "100%", padding: "13px 18px", borderRadius: 10, border: "none", background: "#16A36A", color: "#FFFFFF", fontSize: 16, fontWeight: 600, cursor: "pointer", opacity: busy ? 0.6 : 1 }}
-        >
-          {busy ? "Checking..." : "Redeem"}
-        </button>
-      )}
+        {done ? (
+          <a href="/dashboard" className="btn btn-primary btn-lg" style={{ marginTop: 8 }}>Go to dashboard</a>
+        ) : (
+          <button type="button" className="btn btn-primary btn-lg" onClick={submit} disabled={busy} style={{ marginTop: 12, width: "100%", opacity: busy ? 0.6 : 1 }}>
+            {busy ? "Checking..." : "Redeem"}
+          </button>
+        )}
 
-      <p style={{ marginTop: 20, fontSize: 14 }}>
-        <a href="/upgrade" style={{ color: GREEN }}>← Back to Upgrade</a>
-      </p>
-    </main>
+        <p style={{ marginTop: 18, marginBottom: 0, fontSize: 14 }}>
+          <a href="/upgrade" style={{ color: "var(--brand-ink)", fontWeight: 600 }}>← Back to Upgrade</a>
+        </p>
+      </div>
+    </PageShell>
   );
 }
