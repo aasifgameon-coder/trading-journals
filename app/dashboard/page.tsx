@@ -88,25 +88,12 @@ export default function DashboardPage() {
     load();
   }, []);
 
-  async function logout() {
-    await getSupabase().auth.signOut();
-    window.location.href = "/login";
-  }
-
-  if (loading) return <main style={{ padding: 20, color: "#667085" }}>Loading...</main>;
+  if (loading) return <main style={{ padding: 24, color: "#7A8599" }}>Loading...</main>;
 
   return (
-    <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
-      {error ? <p style={{ color: "#DC2626" }}>{error}</p> : null}
+    <>
+      {error ? <p style={{ color: "#E5484D", padding: "12px 16px", margin: 0 }}>{error}</p> : null}
       <DashboardView trades={trades} startingBalance={startingBalance} plan={plan} email={email} isAdmin={isAdmin} />
-      <div style={{ marginTop: 20 }}>
-        <button
-          onClick={logout}
-          style={{ padding: "10px 16px", borderRadius: 10, border: "1px solid #E5E7EB", background: "#FFFFFF", color: "#182230", fontSize: 15, cursor: "pointer" }}
-        >
-          Logout
-        </button>
-      </div>
-    </main>
+    </>
   );
 }
