@@ -15,6 +15,8 @@ export default function ProfilePage() {
   const [qualification, setQualification] = useState("");
   const [occupation, setOccupation] = useState("");
   const [about, setAbout] = useState("");
+  const [journalName, setJournalName] = useState("");
+  const [isPro, setIsPro] = useState(false);
   const [avatarPath, setAvatarPath] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [msg, setMsg] = useState("");
@@ -45,17 +47,27 @@ export default function ProfilePage() {
       }
       setUserId(u.user.id);
       setEmail(u.user.email ?? "");
-      const res = await supabase.from("user_profiles").select("full_name,qualification,occupation,about,avatar_path").eq("user_id", u.user.id).maybeSingle();
+      const subRes = await supabase.from("subscriptions").select("plan,expires_at").eq("user_id", u.user.id).maybeSingle();
+      const sd = subRes.data as { plan: string; expires_at: string | null } | null;
+      const roleRes = await supabase.from("profiles").select("role").eq("id", u.user.id).maybeSingle();
+      const rd = roleRes.data as { role: string } | null;
+      setIsPro((!!sd && sd.plan === "pro" && !!sd.expires_at && new Date(sd.expires_at) > new Date()) || (!!rd && rd.role === "admin"));
+      const meta = (u.user.user_metadata ?? {}) as Record<string, unknown>;
+      const metaName = typeof meta.full_name === "string" ? meta.full_name : "";
+      const res = await supabase.from("user_profiles").select("full_name,qualification,occupation,about,avatar_path,second_journal_name").eq("user_id", u.user.id).maybeSingle();
       if (res.error) {
         show("Could not load your profile: " + res.error.message, true);
       } else if (res.data) {
         const r = res.data as Record<string, string | null>;
-        setFullName(r.full_name ?? "");
+        setFullName(r.full_name ?? metaName);
+        setJournalName(r.second_journal_name ?? "");
         setQualification(r.qualification ?? "");
         setOccupation(r.occupation ?? "");
         setAbout(r.about ?? "");
         setAvatarPath(r.avatar_path ?? "");
         await signed(r.avatar_path ?? "");
+      } else {
+        setFullName(metaName);
       }
       setLoading(false);
     }
@@ -71,6 +83,7 @@ export default function ProfilePage() {
         qualification: qualification.trim() || null,
         occupation: occupation.trim() || null,
         about: about.trim() || null,
+        second_journal_name: journalName.trim() || null,
         avatar_path: path || null,
         updated_at: new Date().toISOString(),
       },
@@ -83,7 +96,7 @@ export default function ProfilePage() {
     setBusy(true);
     const res = await saveRow(avatarPath);
     setBusy(false);
-    if (res.error) return show("Could not save your profile: " + res.error.message, true);
+    if (res.error) return show(res.error.message.includes("JOURNAL2_PRO_ONLY") ? "The extra journal is a Pro feature. Upgrade to Pro to use it." : "Could not save your profile: " + res.error.message, true);
     show("Profile saved.", false);
   }
 
@@ -164,6 +177,34 @@ export default function ProfilePage() {
               <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>JPG, PNG or WebP, up to 2 MB.</p>
             </div>
           </div>
+        </div>
+
+        <div className="card rise" style={{ marginBottom: 14, borderColor: isPro ? undefined : "var(--brand)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0 }}>My journals</h2>
+            <span className="tag" style={{ background: "var(--brand-tint)", color: "var(--brand-ink)" }}>Pro: 1 extra journal</span>
+          </div>
+          <p className="muted" style={{ fontSize: 14, margin: "6px 0 12px" }}>
+            Keep your trades from another account (for example a second broker or a prop firm) in a separate journal. Each journal has its own dashboard and analysis.
+          </p>
+          <label className="fl">Journal 1</label>
+          <input className="f" value="Main journal" readOnly style={{ background: "var(--soft)", color: "var(--muted)" }} />
+          <label className="fl" style={{ marginTop: 14 }}>Journal 2 name</label>
+          <input
+            className="f"
+            value={journalName}
+            maxLength={40}
+            disabled={!isPro}
+            onChange={(e) => setJournalName(e.target.value)}
+            placeholder={isPro ? "e.g. Prop firm, Second broker" : "Pro feature"}
+          />
+          {isPro ? (
+            <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Press Save profile below to keep the name. You will find a switcher at the top of Dashboard, Trades, Analyse and Export.</p>
+          ) : (
+            <div style={{ marginTop: 12 }}>
+              <a href="/upgrade" className="btn btn-primary btn-sm">Get Pro to add a second journal</a>
+            </div>
+          )}
         </div>
 
         <div className="card rise" style={{ marginBottom: 14 }}>
