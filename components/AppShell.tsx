@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { getSupabase } from "@/lib/supabase";
 import Icon from "@/components/Icon";
 import CreatorBadge from "@/components/CreatorBadge";
+import JournalPicker from "@/components/JournalPicker";
+import { getJournal, setJournal, resetJournal } from "@/lib/journal";
+import type { JournalNo } from "@/lib/journal";
 import type { IconName } from "@/components/Icon";
 
 export type NavKey = "dashboard" | "trades" | "analyse" | "export" | "plan" | "admin" | "add" | "profile";
@@ -37,6 +40,13 @@ export default function AppShell(props: Props) {
   const pro = props.plan === "pro";
   const [name, setName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [name2, setName2] = useState("");
+  const [journal, setJournalState] = useState<JournalNo>(1);
+
+  useEffect(() => {
+    if (!pro) resetJournal();
+    setJournalState(pro ? getJournal() : 1);
+  }, [pro]);
 
   useEffect(() => {
     async function loadProfile() {
@@ -44,10 +54,11 @@ export default function AppShell(props: Props) {
         const supabase = getSupabase();
         const { data: u } = await supabase.auth.getUser();
         if (!u.user) return;
-        const res = await supabase.from("user_profiles").select("full_name,avatar_path").eq("user_id", u.user.id).maybeSingle();
+        const res = await supabase.from("user_profiles").select("full_name,avatar_path,second_journal_name").eq("user_id", u.user.id).maybeSingle();
         if (!res.data) return;
-        const row = res.data as { full_name: string | null; avatar_path: string | null };
+        const row = res.data as { full_name: string | null; avatar_path: string | null; second_journal_name: string | null };
         setName(row.full_name ?? "");
+        setName2(row.second_journal_name ?? "");
         if (row.avatar_path) {
           const signed = await supabase.storage.from("avatars").createSignedUrl(row.avatar_path, 3600);
           if (signed.data && signed.data.signedUrl) setAvatarUrl(signed.data.signedUrl);
@@ -66,6 +77,11 @@ export default function AppShell(props: Props) {
     { key: "export", href: "/export", label: "Export", icon: "download" },
     { key: "plan", href: "/upgrade", label: pro ? "My plan" : "Upgrade", icon: "zap" },
   ];
+  const journalLabel = journal === 2 ? (name2 || "Journal 2") : "Main journal";
+  function pick(n: JournalNo) {
+    if (n === journal) return;
+    setJournal(n);
+  }
   if (props.isAdmin) items.push({ key: "admin", href: "/admin", label: "Admin", icon: "shield" });
 
   return (
@@ -88,6 +104,9 @@ export default function AppShell(props: Props) {
           ))}
         </nav>
         <div className="side-foot">
+          <div style={{ margin: "0 -8px 10px" }}>
+            <JournalPicker current={journal} pro={pro} name2={name2} onPick={pick} />
+          </div>
           <a href="/profile" title="My profile" style={{ display: "flex", alignItems: "center", gap: 10, padding: 8, margin: "0 -8px", borderRadius: 12, textDecoration: "none", background: props.active === "profile" ? "var(--soft)" : "transparent" }}>
             <Avatar url={avatarUrl} name={name} email={props.email} size={38} />
             <span style={{ minWidth: 0 }}>
@@ -111,6 +130,7 @@ export default function AppShell(props: Props) {
             <CreatorBadge />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {pro ? <span className="tag" title="Journal you are viewing" style={{ background: journal === 2 ? "var(--brand-tint)" : "var(--soft)", color: journal === 2 ? "var(--brand-ink)" : "var(--muted)", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{journalLabel}</span> : null}
             <a href="/export" className="btn btn-sm btn-ghost" aria-label="Export" style={{ padding: "8px 10px" }}><Icon name="download" size={18} /></a>
             <details style={{ position: "relative" }}>
               <summary aria-label="Profile menu" style={{ listStyle: "none", cursor: "pointer", display: "block" }}>
@@ -120,6 +140,9 @@ export default function AppShell(props: Props) {
                 <div style={{ padding: "6px 10px", fontSize: 12.5, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {name ? <b style={{ display: "block", color: "var(--ink)", fontSize: 14 }}>{name}</b> : null}
                   {props.email} · {pro ? "Pro" : "Free"}
+                </div>
+                <div style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", margin: "4px 0" }}>
+                  <JournalPicker current={journal} pro={pro} name2={name2} onPick={pick} />
                 </div>
                 <nav className="nav" style={{ marginTop: 0 }}>
                   <a href="/profile"><Icon name="book" size={18} />My profile</a>
