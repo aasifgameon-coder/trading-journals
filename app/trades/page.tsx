@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { resolveJournal } from "@/lib/journal";
 import { plannedRR, formatRR, round2 } from "@/lib/stats";
 import PageShell from "@/components/PageShell";
 import Icon from "@/components/Icon";
@@ -46,6 +47,7 @@ export default function TradesPage() {
       window.location.href = "/login";
       return;
     }
+    const journal = await resolveJournal(supabase, u.user.id);
     const all: Row[] = [];
     let from = 0;
     const pageSize = 1000;
@@ -53,6 +55,7 @@ export default function TradesPage() {
       const res = await supabase
         .from("trades")
         .select("id,trade_date,instrument,direction,entry_price,stop_loss,take_profit,net_pnl")
+        .eq("journal", journal)
         .order("trade_date", { ascending: false })
         .order("created_at", { ascending: false })
         .range(from, from + pageSize - 1);
