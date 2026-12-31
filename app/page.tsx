@@ -1,5 +1,6 @@
 import Icon from "@/components/Icon";
 import CreatorBadge from "@/components/CreatorBadge";
+import { PRO_PRICE } from "@/lib/pricing";
 
 const CONTACT = "teamaasifrezabusiness@gmail.com";
 
@@ -168,9 +169,10 @@ export default function Home() {
             </div>
             <div className="card plan pro">
               <b className="pos">Pro</b>
-              <div className="price">₹149 <small>for 30 days</small></div>
+              <div className="price">₹{PRO_PRICE} <small>for 30 days</small></div>
               <ul className="ticks">
                 <li><Icon name="check" size={18} />Unlimited trades</li>
+                <li><Icon name="check" size={18} /><span><b>1 extra journal</b> for another account, with its own dashboard</span></li>
                 <li><Icon name="check" size={18} />5 screenshots per trade</li>
                 <li><Icon name="check" size={18} />CSV and PDF export</li>
               </ul>
@@ -187,7 +189,7 @@ export default function Home() {
           <div className="faq">
             <details>
               <summary>How do I pay for Pro?</summary>
-              <p>Pay ₹149 by UPI, then submit the UTR (transaction reference) on the Upgrade page. Payments are checked by hand, and Pro is switched on for 30 days once approved.</p>
+              <p>Pay ₹{PRO_PRICE} by UPI, then submit the UTR (transaction reference) on the Upgrade page. Payments are checked by hand, and Pro is switched on for 30 days once approved.</p>
             </details>
             <details>
               <summary>Who can see my trades?</summary>
