@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import PageShell from "@/components/PageShell";
 import Icon from "@/components/Icon";
+import { PRO_PRICE } from "@/lib/pricing";
 
 type Req = { id: string; utr: string; amount: number; payment_date: string; status: string; admin_note: string | null; created_at: string };
 
 const UPI_ID = "rezaaasif@fam";
-const PRICE = 149;
+const PRICE = PRO_PRICE;
 const UPI_LINK = "upi://pay?pa=" + UPI_ID + "&pn=Trading%20Journals&am=" + PRICE + "&cu=INR&tn=Trading%20Journals%20Pro";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -143,8 +144,7 @@ export default function UpgradePage() {
     setBusy(false);
     show("Payment submitted. The admin will verify it, and Pro will switch on for your account automatically.", false);
   }
-
-  if (loading) return <PageShell active="plan"><p className="muted">Loading...</p></PageShell>;
+    if (loading) return <PageShell active="plan"><p className="muted">Loading...</p></PageShell>;
 
   const isPro = plan === "pro" && !!expires && new Date(expires) > new Date();
 
@@ -184,6 +184,7 @@ export default function UpgradePage() {
             <div className="muted" style={{ fontSize: 14, marginTop: 2 }}>₹{PRICE} for 30 days</div>
             <ul className="ticks">
               <li><Icon name="check" size={17} />Unlimited trades</li>
+              <li><Icon name="check" size={17} /><span><b>1 extra journal</b> for another account, with its own dashboard</span></li>
               <li><Icon name="check" size={17} />5 screenshots per trade</li>
               <li><Icon name="check" size={17} />CSV and PDF export</li>
             </ul>
