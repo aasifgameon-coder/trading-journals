@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { resolveJournal } from "@/lib/journal";
 import PageShell from "@/components/PageShell";
 import { computeStats, filterByRange, formatRR, plannedRR, rangeFor, round2, type RangeKey } from "@/lib/stats";
 
@@ -56,6 +57,8 @@ export default function ExportPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [range, setRange] = useState<RangeKey>("all");
   const [allowed, setAllowed] = useState(false);
+  const [journalNo, setJournalNo] = useState(1);
+  const [journalName, setJournalName] = useState("Main journal");
 
   useEffect(() => {
     async function load() {
@@ -77,6 +80,13 @@ export default function ExportPage() {
         return;
       }
       setAllowed(true);
+      const journal = await resolveJournal(supabase, u.user.id);
+      setJournalNo(journal);
+      if (journal === 2) {
+        const jr = await supabase.from("user_profiles").select("second_journal_name").eq("user_id", u.user.id).maybeSingle();
+        const jd = jr.data as { second_journal_name: string | null } | null;
+        setJournalName(jd && jd.second_journal_name ? jd.second_journal_name : "Journal 2");
+      }
       const all: Row[] = [];
       let from = 0;
       const pageSize = 1000;
@@ -84,6 +94,7 @@ export default function ExportPage() {
         const res = await supabase
           .from("trades")
           .select("*, trading_strategies(name)")
+          .eq("journal", journal)
           .order("trade_date", { ascending: true })
           .order("created_at", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -159,7 +170,7 @@ export default function ExportPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "trading-journal-" + range + ".csv";
+    a.download = "trading-journal-" + (journalNo === 2 ? "journal-2-" : "") + range + ".csv";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -214,7 +225,7 @@ export default function ExportPage() {
       </div>
 
       <div className="card rise">
-        <h2 style={{ marginBottom: 2 }}>Trading Journals report</h2>
+        <h2 style={{ marginBottom: 2 }}>Trading Journals report · {journalName}</h2>
         <div className="muted" style={{ fontSize: 14 }}>{periodLabel()}</div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 14 }}>
