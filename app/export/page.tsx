@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { resolveJournal } from "@/lib/journal";
+import { PRO_PRICE } from "@/lib/pricing";
 import PageShell from "@/components/PageShell";
 import { computeStats, filterByRange, formatRR, plannedRR, rangeFor, round2, type RangeKey } from "@/lib/stats";
 
@@ -184,7 +185,7 @@ export default function ExportPage() {
       <PageShell active="export">
         <div className="card rise" style={{ maxWidth: 520, margin: "6vh auto", textAlign: "center" }}>
           <h1 style={{ marginBottom: 6 }}>Export is a Pro feature</h1>
-          <p className="muted">Download your trades as CSV or a PDF report with Pro for ₹149 per month.</p>
+          <p className="muted">Download your trades as CSV or a PDF report with Pro for ₹{PRO_PRICE} per 30 days.</p>
           <a href="/upgrade" className="btn btn-primary" style={{ marginTop: 10 }}>Upgrade to Pro</a>
         </div>
       </PageShell>
