@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -11,6 +11,21 @@ export default function LoginPage() {
   const [msg, setMsg] = useState("");
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup");
+  }, []);
+
+  async function forgot() {
+    show("", false);
+    const e = email.trim();
+    if (!e) return show("Enter your email above first, then tap Forgot password.", true);
+    setBusy(true);
+    const { error } = await getSupabase().auth.resetPasswordForEmail(e, { redirectTo: window.location.origin + "/reset-password" });
+    setBusy(false);
+    if (error) return show("Could not send the reset email: " + error.message, true);
+    show("If this email has an account, a password reset link is on its way. Check your inbox and spam folder.", false);
+  }
 
   function show(text: string, error: boolean) {
     setMsg(text);
@@ -88,6 +103,14 @@ export default function LoginPage() {
           onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
           placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
         />
+
+        {mode === "login" ? (
+          <div style={{ textAlign: "right", marginTop: 8 }}>
+            <button type="button" disabled={busy} onClick={forgot} style={{ background: "none", border: "none", color: "var(--brand-ink)", fontSize: 13.5, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+              Forgot password?
+            </button>
+          </div>
+        ) : null}
 
         {msg ? <p className={isError ? "neg" : "pos"} style={{ fontSize: 14 }}>{msg}</p> : null}
 
