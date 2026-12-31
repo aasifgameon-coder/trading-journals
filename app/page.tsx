@@ -39,7 +39,7 @@ export default function Home() {
           </nav>
           <div style={{ display: "flex", gap: 8 }}>
             <a href="/login" className="btn btn-ghost btn-sm hide-sm">Log in</a>
-            <a href="/login" className="btn btn-primary btn-sm">Sign up free</a>
+            <a href="/login?mode=signup" className="btn btn-primary btn-sm">Sign up free</a>
           </div>
         </header>
 
@@ -51,7 +51,7 @@ export default function Home() {
               Log each trade with its stop loss and target. Trading Journals shows your win rate, your risk to reward and the mistakes that cost you money, so you can fix them.
             </p>
             <div className="cta rise" style={{ ["--i" as string]: 2 }}>
-              <a href="/login" className="btn btn-primary btn-lg">Sign up free<Icon name="arrow" size={18} /></a>
+              <a href="/login?mode=signup" className="btn btn-primary btn-lg">Sign up free<Icon name="arrow" size={18} /></a>
               <a href="#pricing" className="btn btn-lg">See pricing</a>
             </div>
             <p className="note rise" style={{ ["--i" as string]: 3 }}>Free plan includes 30 trades a month. No card needed.</p>
@@ -165,7 +165,7 @@ export default function Home() {
                 <li><Icon name="check" size={18} />1 screenshot per trade</li>
                 <li><Icon name="check" size={18} />Dashboard and Analyse</li>
               </ul>
-              <a href="/login" className="btn" style={{ marginTop: 18, width: "100%" }}>Sign up free</a>
+              <a href="/login?mode=signup" className="btn" style={{ marginTop: 18, width: "100%" }}>Sign up free</a>
             </div>
             <div className="card plan pro">
               <b className="pos">Pro</b>
@@ -176,7 +176,7 @@ export default function Home() {
                 <li><Icon name="check" size={18} />5 screenshots per trade</li>
                 <li><Icon name="check" size={18} />CSV and PDF export</li>
               </ul>
-              <a href="/login" className="btn btn-primary" style={{ marginTop: 18, width: "100%" }}>Get Pro</a>
+              <a href="/login?mode=signup" className="btn btn-primary" style={{ marginTop: 18, width: "100%" }}>Get Pro</a>
             </div>
           </div>
           <p className="muted" style={{ fontSize: 14, marginTop: 14 }}>Pay by UPI. Pro does not renew automatically.</p>
