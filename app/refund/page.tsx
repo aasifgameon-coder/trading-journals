@@ -1,3 +1,5 @@
+import { PRO_PRICE } from "@/lib/pricing";
+
 const INK = "#182230";
 const MUTED = "#667085";
 const GREEN = "#0B7A4B";
@@ -10,9 +12,9 @@ export default function Page() {
     <main style={{ maxWidth: 720, margin: "0 auto", padding: "28px 16px 48px" }}>
       <a href="/" style={{ color: GREEN, fontSize: 15 }}>← Home</a>
       <h1 style={{ fontSize: 28, color: INK, margin: "14px 0 4px" }}>Refund Policy</h1>
-      <div style={{ color: MUTED, fontSize: 14 }}>Last updated: December 22, 2026</div>
+      <div style={{ color: MUTED, fontSize: 14 }}>Last updated: December 31, 2026</div>
       <h2 style={h2}>1. Pro plan</h2>
-      <p style={p}>Pro costs ₹149 for 30 days and is paid by UPI. It does not renew automatically, so you will never be charged again unless you pay again yourself.</p>
+      <p style={p}>Pro costs ₹{PRO_PRICE} for 30 days and is paid by UPI. It does not renew automatically, so you will never be charged again unless you pay again yourself.</p>
       <h2 style={h2}>2. When we refund</h2>
       <p style={p}>We will refund the full amount if: you paid but Pro was not switched on within 48 hours of submitting your UTR and we cannot fix it, or you paid the same period twice by mistake.</p>
       <h2 style={h2}>3. When we do not refund</h2>
