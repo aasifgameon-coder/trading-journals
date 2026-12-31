@@ -10,7 +10,7 @@ export default function Page() {
     <main style={{ maxWidth: 720, margin: "0 auto", padding: "28px 16px 48px" }}>
       <a href="/" style={{ color: GREEN, fontSize: 15 }}>← Home</a>
       <h1 style={{ fontSize: 28, color: INK, margin: "14px 0 4px" }}>Privacy Policy</h1>
-      <div style={{ color: MUTED, fontSize: 14 }}>Last updated: December 22, 2026</div>
+      <div style={{ color: MUTED, fontSize: 14 }}>Last updated: December 31, 2026</div>
       <h2 style={h2}>1. What we collect</h2>
       <p style={p}>Account data: your email address and login details. Trading data: the trades, notes, strategies, accounts and screenshots you enter. Payment data: the UTR, amount, payment date, and the payment screenshot if you upload one. Basic technical data needed to keep you signed in.</p>
       <h2 style={h2}>2. How we use it</h2>
