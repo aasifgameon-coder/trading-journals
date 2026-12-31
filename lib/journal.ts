@@ -1,3 +1,5 @@
+import { getSupabase } from "@/lib/supabase";
+
 export type JournalNo = 1 | 2;
 
 const KEY = "tj_journal";
@@ -28,4 +30,15 @@ export function resetJournal(): void {
   } catch {
     // Nothing to do.
   }
+}
+
+// The journal a page should load. Journal 2 only opens while Pro is active.
+export async function resolveJournal(supabase: ReturnType<typeof getSupabase>, userId: string): Promise<JournalNo> {
+  if (getJournal() !== 2) return 1;
+  const sub = await supabase.from("subscriptions").select("plan,expires_at").eq("user_id", userId).maybeSingle();
+  const sd = sub.data as { plan: string; expires_at: string | null } | null;
+  if (sd && sd.plan === "pro" && sd.expires_at && new Date(sd.expires_at) > new Date()) return 2;
+  const role = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+  const rd = role.data as { role: string } | null;
+  return rd && rd.role === "admin" ? 2 : 1;
 }
