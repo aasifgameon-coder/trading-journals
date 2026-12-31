@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { resolveJournal } from "@/lib/journal";
 import DashboardView from "@/components/DashboardView";
 import type { DashTrade } from "@/components/DashboardView";
 
@@ -41,6 +42,8 @@ export default function DashboardPage() {
         setPlan(sd.plan === "pro" && sd.expires_at && new Date(sd.expires_at) > new Date() ? "pro" : "free");
       }
 
+      const journal = await resolveJournal(supabase, u.user.id);
+
       const accRes = await supabase.from("trading_accounts").select("starting_balance,manual_balance_adjustment");
       if (accRes.error) {
         setError("Could not load your account: " + accRes.error.message);
@@ -48,7 +51,7 @@ export default function DashboardPage() {
         const rows = (accRes.data ?? []) as { starting_balance: unknown; manual_balance_adjustment: unknown }[];
         let sum = 0;
         for (const a of rows) sum += Number(a.starting_balance ?? 0) + Number(a.manual_balance_adjustment ?? 0);
-        setStartingBalance(sum);
+        setStartingBalance(journal === 2 ? 0 : sum);
       }
 
       const all: DashTrade[] = [];
@@ -58,6 +61,7 @@ export default function DashboardPage() {
         const tRes = await supabase
           .from("trades")
           .select("id,trade_date,instrument,direction,entry_price,stop_loss,take_profit,net_pnl,r_multiple")
+          .eq("journal", journal)
           .order("trade_date", { ascending: true })
           .order("created_at", { ascending: true })
           .range(from, from + pageSize - 1);
