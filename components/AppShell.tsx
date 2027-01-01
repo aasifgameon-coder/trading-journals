@@ -41,6 +41,7 @@ export default function AppShell(props: Props) {
   const [name, setName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [name2, setName2] = useState("");
+  const [expires, setExpires] = useState<string | null>(null);
   const [journal, setJournalState] = useState<JournalNo>(1);
 
   useEffect(() => {
@@ -54,6 +55,9 @@ export default function AppShell(props: Props) {
         const supabase = getSupabase();
         const { data: u } = await supabase.auth.getUser();
         if (!u.user) return;
+        const subRes = await supabase.from("subscriptions").select("plan,expires_at").eq("user_id", u.user.id).maybeSingle();
+        const sd = subRes.data as { plan: string; expires_at: string | null } | null;
+        if (sd && sd.plan === "pro" && sd.expires_at) setExpires(sd.expires_at);
         const res = await supabase.from("user_profiles").select("full_name,avatar_path,second_journal_name").eq("user_id", u.user.id).maybeSingle();
         if (!res.data) return;
         const row = res.data as { full_name: string | null; avatar_path: string | null; second_journal_name: string | null };
@@ -81,6 +85,14 @@ export default function AppShell(props: Props) {
   function pick(n: JournalNo) {
     if (n === journal) return;
     setJournal(n);
+  }
+  const endMs = expires ? new Date(expires).getTime() : 0;
+  const daysLeft = endMs ? Math.ceil((endMs - Date.now()) / 86400000) : 0;
+  let banner = "";
+  if (endMs && endMs > Date.now() && daysLeft <= 3) {
+    banner = daysLeft <= 1 ? "Your Pro ends today or tomorrow. Renew to keep unlimited trades and your extra journal." : "Your Pro ends in " + daysLeft + " days. Renew to keep unlimited trades and your extra journal.";
+  } else if (endMs && endMs <= Date.now()) {
+    banner = "Your Pro has ended. Renew to get unlimited trades, export and your extra journal back. Your data is safe.";
   }
   if (props.isAdmin) items.push({ key: "admin", href: "/admin", label: "Admin", icon: "shield" });
 
@@ -155,7 +167,15 @@ export default function AppShell(props: Props) {
           </div>
         </header>
 
-        <main className="main">{props.children}</main>
+        <main className="main">
+          {banner && props.active !== "plan" ? (
+            <div className="rise" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", background: "#FFF4DB", border: "1px solid #F5D9A0", color: "#7A4A06", borderRadius: 12, padding: "10px 14px", marginBottom: 14, fontSize: 14 }}>
+              <span>{banner}</span>
+              <a href="/upgrade" className="btn btn-sm btn-primary">Renew Pro</a>
+            </div>
+          ) : null}
+          {props.children}
+        </main>
       </div>
 
       <nav className="tabbar" aria-label="Main">
