@@ -5,6 +5,7 @@ import { getSupabase } from "@/lib/supabase";
 import Icon from "@/components/Icon";
 import CreatorBadge from "@/components/CreatorBadge";
 import JournalPicker from "@/components/JournalPicker";
+import ResetJournal from "@/components/ResetJournal";
 import { getJournal, setJournal, resetJournal } from "@/lib/journal";
 import type { JournalNo } from "@/lib/journal";
 import type { IconName } from "@/components/Icon";
@@ -127,6 +128,7 @@ export default function AppShell(props: Props) {
             </span>
           </a>
           <div>
+            <ResetJournal pro={pro} name2={name2} />
             <button type="button" className="logout" onClick={logout}><Icon name="logout" size={16} />Log out</button>
           </div>
         </div>
@@ -161,6 +163,7 @@ export default function AppShell(props: Props) {
                   <a href="/export"><Icon name="download" size={18} />Export</a>
                   {props.isAdmin ? <a href="/admin"><Icon name="shield" size={18} />Admin</a> : null}
                 </nav>
+                <ResetJournal pro={pro} name2={name2} />
                 <button type="button" className="logout" style={{ padding: "8px 12px" }} onClick={logout}><Icon name="logout" size={16} />Log out</button>
               </div>
             </details>
