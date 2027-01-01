@@ -7,6 +7,7 @@ import Icon from "@/components/Icon";
 export default function AuthCallbackPage() {
   const [msg, setMsg] = useState("Verifying your email...");
   const [failed, setFailed] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
     async function run() {
@@ -15,6 +16,16 @@ export default function AuthCallbackPage() {
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) {
+          const sess = await supabase.auth.getSession();
+          if (sess.data.session) {
+            window.location.href = "/dashboard";
+            return;
+          }
+          if (error.message.toLowerCase().indexOf("code verifier") >= 0 || error.message.indexOf("PKCE") >= 0) {
+            setMsg("Your email is confirmed. Please log in to continue.");
+            setConfirmed(true);
+            return;
+          }
           setMsg("Verification failed: " + error.message + ". Please try logging in.");
           setFailed(true);
           return;
@@ -32,8 +43,8 @@ export default function AuthCallbackPage() {
           <span className="brand-mark"><Icon name="trending" size={17} /></span>
           Trading Journals
         </a>
-        <p className={failed ? "neg" : "muted"} style={{ fontSize: 15, margin: "0 0 14px" }}>{msg}</p>
-        {failed ? <a href="/login" className="btn btn-primary">Go to log in</a> : null}
+        <p className={failed ? "neg" : confirmed ? "pos" : "muted"} style={{ fontSize: 15, margin: "0 0 14px" }}>{msg}</p>
+        {failed || confirmed ? <a href="/login" className="btn btn-primary">Go to log in</a> : null}
       </div>
     </main>
   );
