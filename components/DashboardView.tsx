@@ -3,6 +3,7 @@ import { useState } from "react";
 import AppShell from "@/components/AppShell";
 import AnimatedNumber from "@/components/AnimatedNumber";
 import Icon from "@/components/Icon";
+import WeeklySummary from "@/components/WeeklySummary";
 import type { IconName } from "@/components/Icon";
 import { computeStats, dailyPnl, filterByRange, formatRR, rangeFor, round2 } from "@/lib/stats";
 import type { RangeKey, TradeRow } from "@/lib/stats";
@@ -309,6 +310,8 @@ export default function DashboardView(props: Props) {
           <label className="muted" style={{ fontSize: 13 }}>To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--line)", background: "#FFFFFF", color: "var(--ink)", fontSize: 15, marginLeft: 4 }} /></label>
         </div>
       )}
+
+      <WeeklySummary trades={all} today={today} />
 
       <section className="grid kpis">
         <Kpi i={1} icon="trending" label="Net profit / loss" value={<AnimatedNumber value={s.netPnl} format={(n) => money(round2(n), true)} />} sub="After charges" cls={tone(s.netPnl)} />
