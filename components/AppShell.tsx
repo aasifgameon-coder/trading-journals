@@ -79,7 +79,6 @@ export default function AppShell(props: Props) {
     { key: "dashboard", href: "/dashboard", label: "Dashboard", icon: "dashboard" },
     { key: "trades", href: "/trades", label: "Trades", icon: "list" },
     { key: "analyse", href: "/analyse", label: "Analyse", icon: "chart" },
-    { key: "calendar", href: "/calendar", label: "Calendar", icon: "calendar" },
     { key: "export", href: "/export", label: "Export", icon: "download" },
     { key: "plan", href: "/upgrade", label: pro ? "My plan" : "Upgrade", icon: "zap" },
   ];
@@ -161,7 +160,6 @@ export default function AppShell(props: Props) {
                 </div>
                 <nav className="nav" style={{ marginTop: 0 }}>
                   <a href="/profile"><Icon name="book" size={18} />My profile</a>
-                  <a href="/calendar"><Icon name="calendar" size={18} />Calendar</a>
                   <a href="/export"><Icon name="download" size={18} />Export</a>
                   {props.isAdmin ? <a href="/admin"><Icon name="shield" size={18} />Admin</a> : null}
                 </nav>
