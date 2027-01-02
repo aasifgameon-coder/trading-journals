@@ -114,43 +114,134 @@ function DailyBars(props: { days: { date: string; pnl: number }[] }) {
   );
 }
 
+function shortMoney(n: number): string {
+  const a = Math.abs(n);
+  const sign = n < 0 ? "-" : "+";
+  if (a >= 100000) return sign + (a / 100000).toFixed(1).replace(/\.0$/, "") + "L";
+  if (a >= 1000) return sign + (a / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  return sign + Math.round(a);
+}
+
 function Calendar(props: { trades: DashTrade[]; today: Date }) {
-  const y = props.today.getFullYear();
-  const m = props.today.getMonth();
-  const prefix = y + "-" + String(m + 1).padStart(2, "0") + "-";
+  const [year, setYear] = useState(props.today.getFullYear());
+  const [month, setMonth] = useState(props.today.getMonth());
+  const [picked, setPicked] = useState("");
+  const prefix = year + "-" + String(month + 1).padStart(2, "0") + "-";
+  const todayKey = props.today.getFullYear() + "-" + String(props.today.getMonth() + 1).padStart(2, "0") + "-" + String(props.today.getDate()).padStart(2, "0");
   const monthTrades = props.trades.filter((t) => t.trade_date.startsWith(prefix));
-  const byDay: Record<string, number> = {};
+  const byDay: Record<string, { pnl: number; n: number }> = {};
   dailyPnl(monthTrades).forEach((d) => {
-    byDay[d.date] = d.pnl;
+    byDay[d.date] = { pnl: d.pnl, n: d.count };
   });
-  const maxAbs = Math.max(1, ...Object.values(byDay).map((v) => Math.abs(v)));
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  const vals = Object.values(byDay);
+  const maxAbs = Math.max(1, ...vals.map((v) => Math.abs(v.pnl)));
+  const net = round2(vals.reduce((a, v) => a + v.pnl, 0));
+  const green = vals.filter((v) => v.pnl > 0).length;
+  const red = vals.filter((v) => v.pnl < 0).length;
+  const best = vals.length ? Math.max(...vals.map((v) => v.pnl)) : 0;
+  const worst = vals.length ? Math.min(...vals.map((v) => v.pnl)) : 0;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7;
   const cells: (number | null)[] = [];
   for (let i = 0; i < lead; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
   const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const weeks: { label: string; pnl: number; n: number }[] = [];
+  for (let w = 0; w < cells.length / 7; w++) {
+    let wp = 0;
+    let wn = 0;
+    let a = 0;
+    let b = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = cells[w * 7 + i];
+      if (!d) continue;
+      if (!a) a = d;
+      b = d;
+      const v = byDay[prefix + String(d).padStart(2, "0")];
+      if (v) {
+        wp += v.pnl;
+        wn += v.n;
+      }
+    }
+    weeks.push({ label: "Week " + (w + 1) + " (" + a + "-" + b + ")", pnl: round2(wp), n: wn });
+  }
+  const title = new Date(year, month, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
+  const dayTrades = picked ? props.trades.filter((t) => t.trade_date === picked) : [];
+  function go(delta: number) {
+    const d = new Date(year, month + delta, 1);
+    setYear(d.getFullYear());
+    setMonth(d.getMonth());
+    setPicked("");
+  }
+  const stat = { fontSize: 12, color: "var(--muted)" } as const;
   return (
     <div>
-      <div className="cal" style={{ marginBottom: 5 }}>
-        {names.map((n) => <div key={n} className="h">{n}</div>)}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => go(-1)} aria-label="Previous month">‹</button>
+          <b style={{ minWidth: 128, textAlign: "center" }}>{title}</b>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => go(1)} aria-label="Next month">›</button>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={() => { setYear(props.today.getFullYear()); setMonth(props.today.getMonth()); setPicked(""); }}>Today</button>
       </div>
-      <div className="cal">
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
+        <div><div style={stat}>Month P&amp;L</div><b className="num" style={{ fontSize: 14, color: net > 0 ? "#0B7A4B" : net < 0 ? "#B42318" : undefined }}>{money(net, true)}</b></div>
+        <div><div style={stat}>Green / Red</div><b className="num" style={{ fontSize: 14 }}>{green} / {red}</b></div>
+        <div><div style={stat}>Best day</div><b className="num" style={{ fontSize: 14, color: "#0B7A4B" }}>{vals.length ? money(best, true) : "-"}</b></div>
+        <div><div style={stat}>Worst day</div><b className="num" style={{ fontSize: 14, color: "#B42318" }}>{vals.length ? money(worst, true) : "-"}</b></div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
+        {names.map((n) => <div key={n} style={{ fontSize: 11.5, textAlign: "center", color: "var(--muted)", fontWeight: 600 }}>{n}</div>)}
         {cells.map((d, i) => {
           if (d === null) return <div key={"e" + i} />;
           const key = prefix + String(d).padStart(2, "0");
           const v = byDay[key];
-          let bg = "";
-          let color = "";
-          if (v !== undefined && v !== 0) {
-            const a = 0.22 + 0.68 * (Math.abs(v) / maxAbs);
-            bg = v > 0 ? "rgba(18,168,116," + a.toFixed(2) + ")" : "rgba(229,72,77," + a.toFixed(2) + ")";
-            color = a > 0.6 ? "#FFFFFF" : "";
-          }
+          const a = v ? 0.14 + 0.4 * Math.min(1, Math.abs(v.pnl) / maxAbs) : 0;
+          const bg = v ? (v.pnl > 0 ? "rgba(18,168,116," + a.toFixed(2) + ")" : v.pnl < 0 ? "rgba(229,72,77," + a.toFixed(2) + ")" : "var(--soft)") : "transparent";
+          const sel = picked === key;
           return (
-            <div key={key} className="d" title={v === undefined ? key : key + ": " + money(v, true)} style={bg ? { background: bg, color } : undefined}>{d}</div>
+            <button
+              key={key}
+              type="button"
+              onClick={() => setPicked(sel ? "" : key)}
+              style={{ minHeight: 58, padding: "4px 3px", borderRadius: 9, border: sel ? "2px solid var(--brand)" : key === todayKey ? "1.5px solid var(--ink)" : "1px solid var(--line)", background: bg, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", font: "inherit", color: "var(--ink)" }}
+            >
+              <span style={{ fontSize: 11.5, alignSelf: "flex-start", color: "var(--muted)" }}>{d}</span>
+              {v ? (
+                <span>
+                  <b className="num" style={{ display: "block", fontSize: 12, color: v.pnl >= 0 ? "#0B7A4B" : "#B42318" }}>{shortMoney(v.pnl)}</b>
+                  <span style={{ fontSize: 10.5, color: "var(--muted)" }}>{v.n} {v.n === 1 ? "trade" : "trades"}</span>
+                </span>
+              ) : <span />}
+            </button>
           );
         })}
+      </div>
+
+      {picked ? (
+        <div style={{ marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+          <b style={{ fontSize: 14 }}>{picked}</b>
+          {dayTrades.length === 0 ? <div className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>No trades on this day.</div> : null}
+          {dayTrades.map((t) => (
+            <div key={t.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 13.5 }}>
+              <span><b>{t.instrument}</b> <span className="muted">{t.direction}</span></span>
+              <b className="num" style={{ color: t.net_pnl > 0 ? "#0B7A4B" : t.net_pnl < 0 ? "#B42318" : undefined }}>{money(t.net_pnl, true)}</b>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <div style={{ marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+        <b style={{ fontSize: 14 }}>Weekly totals</b>
+        {weeks.map((w, i) => (
+          <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13 }}>
+            <span>{w.label} <span className="muted">· {w.n} {w.n === 1 ? "trade" : "trades"}</span></span>
+            <b className="num" style={{ color: w.pnl > 0 ? "#0B7A4B" : w.pnl < 0 ? "#B42318" : undefined }}>{w.n ? money(w.pnl, true) : "-"}</b>
+          </div>
+        ))}
       </div>
     </div>
   );
